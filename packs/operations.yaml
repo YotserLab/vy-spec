@@ -1,0 +1,13 @@
+pack: operations
+when: app going to production
+required_for:
+- M
+- L
+items:
+  operations.01: Structured logs with request id and defined levels?
+  operations.02: Metrics, alerts and health check?
+  operations.03: 'Scheduled jobs/queues: retry, dead-letter, idempotency and concurrency?'
+  operations.04: 'Deploy and rollback: how do migrations run and what is the strategy?'
+  operations.05: Environments (dev/staging/prod) and test/seed data?
+  operations.06: Resource limits and behavior under load?
+  operations.07: Error tracking and who gets notified?

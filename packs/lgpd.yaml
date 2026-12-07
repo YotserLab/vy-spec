@@ -1,0 +1,15 @@
+pack: lgpd
+when: personal data of people in Brazil (LGPD)
+required_for:
+- M
+- L
+items:
+  lgpd.01: Which personal data is collected and for what purpose (inventory)?
+  lgpd.02: 'Legal basis or consent: how is it requested and recorded?'
+  lgpd.03: Can the data subject access/export their data?
+  lgpd.04: Can the data subject correct and delete/anonymize their data? Effects on linked records?
+  lgpd.05: Retention period per data type?
+  lgpd.06: Sharing with third parties/processors and where is the data stored?
+  lgpd.07: Logs and analytics free of unnecessary personal data?
+  lgpd.08: 'Minors: does the audience include them? Consent rules?'
+  lgpd.09: Data subject contact channel and security incident procedure?

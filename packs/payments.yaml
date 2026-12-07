@@ -1,0 +1,15 @@
+pack: payments
+when: billing, subscriptions, Pix, card or wallet
+required_for:
+- M
+- L
+items:
+  payments.01: Payment provider and accepted methods (Pix, card, boleto)?
+  payments.02: Charge states and valid transitions (pending, paid, failed, refunded)?
+  payments.03: 'Webhooks: validated signature, idempotency and reprocessing?'
+  payments.04: 'Payment failure, expiration and retry: what changes in the order/access?'
+  payments.05: 'Chargebacks and refunds (full/partial): who can do it and what are the side effects?'
+  payments.06: 'Subscriptions: trial, upgrade/downgrade, proration, cancellation, delinquency?'
+  payments.07: 'Amounts: currency, rounding, taxes, discounts/coupons and order of application?'
+  payments.08: Invoice/receipt and reconciliation with the provider?
+  payments.09: Card data never touches the system (tokenization by the provider)?

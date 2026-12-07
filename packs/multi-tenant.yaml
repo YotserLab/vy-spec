@@ -1,0 +1,14 @@
+pack: multi-tenant
+when: several customers/organizations in the same system
+required_for:
+- M
+- L
+items:
+  multi-tenant.01: Is every query and write filtered by tenant (and is there a test proving the isolation)?
+  multi-tenant.02: Can a user belong to more than one tenant? How do they switch context?
+  multi-tenant.03: Are roles per tenant or global? Who administers the tenant?
+  multi-tenant.04: How do members join, leave and get removed (and what happens to what they created)?
+  multi-tenant.05: Per-plan/tenant limits (users, storage, usage) and what happens when exceeded?
+  multi-tenant.06: Tenant identification (subdomain, slug, id in session) and collisions?
+  multi-tenant.07: Export and full deletion of a tenant's data?
+  multi-tenant.08: Is there a superadmin/support with cross-tenant access? How is it audited?

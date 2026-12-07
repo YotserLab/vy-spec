@@ -1,0 +1,4 @@
+# Small vertical slices. Each task cites rules and/or decisions; story groups it (P1 = MVP).
+# Fields: title, story, rules, decisions, depends_on, parallel, files, status (todo | doing | done)
+# T01: {title: "Project setup", decisions: [D01], files: [package.json]}
+# T02: {title: "Create order", story: ORD-UC01, rules: [ORD-R01], depends_on: [T01], files: [src/orders.py]}

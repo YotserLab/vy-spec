@@ -1,0 +1,13 @@
+pack: notifications
+when: email, push, SMS, WhatsApp or in-app alerts
+required_for:
+- M
+- L
+items:
+  notifications.01: Which events trigger a notification and for whom?
+  notifications.02: Channels per event and user preferences/opt-out?
+  notifications.03: Content/templates, language and required variables?
+  notifications.04: 'Delivery failure: retry, limit and logging?'
+  notifications.05: Duplicates and grouping (digest, per-user rate limit)?
+  notifications.06: Recipient's time and time zone (quiet hours)?
+  notifications.07: Mandatory (transactional) vs. optional (marketing) notifications?

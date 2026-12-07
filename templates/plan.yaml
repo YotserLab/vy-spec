@@ -1,0 +1,10 @@
+# Technical plan: how the spec will be built. Business rules stay in domains/.
+stack:                      # layer: choice (only what is decided)
+  TODO: TODO
+decisions:                  # D01: decision (why / rejected alternative); one line each
+  D01: TODO
+data_model:                 # Entity (from domains): ["field: type constraints"]  or  "na: reason"
+  TODO: ["id: TODO"]
+contracts:                  # endpoint/event/screen: cited rules  or  "na: reason"
+  TODO: "TODO -> PREF-R01"
+structure: []               # main folders/files (optional)

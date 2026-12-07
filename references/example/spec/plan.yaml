@@ -1,0 +1,19 @@
+stack:
+  backend: Python 3.12 + FastAPI
+  database: SQLite
+  frontend: Server-rendered HTML (Jinja2) + htmx
+  tests: pytest
+decisions:
+  D01: "SQLite file in ./data: single local user, no server to run (A01)."
+  D02: "Jinja2 autoescape on for every template (NF02)."
+  D03: "uv lockfile pins all dependencies (NF03)."
+data_model:
+  Task: ["id: integer pk", "title: text not null (1-120)", "description: text", "due_date: date null",
+         "status: text check in (pending, in_progress, done, archived)", "created_at: timestamp utc"]
+contracts:
+  "GET /tasks": "list -> TSK-R04, TSK-R06, TSK-R08"
+  "POST /tasks": "create -> TSK-R01, TSK-R02, TSK-R07"
+  "POST /tasks/{id}/complete": "complete -> TSK-R03"
+  "POST /tasks/{id}/archive": "archive -> TSK-R04"
+  "DELETE /tasks/{id}": "delete -> TSK-R05"
+structure: [app/main.py, app/tasks.py, app/templates/, tests/]

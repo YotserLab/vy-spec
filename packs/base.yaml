@@ -1,0 +1,17 @@
+pack: base
+when: always (every app)
+required_for:
+- S
+- M
+- L
+items:
+  base.01: Who are the actors/roles and what can each one do?
+  base.02: What is the main end-to-end flow (happy path)?
+  base.03: Which entities have a lifecycle and which transitions are forbidden?
+  base.04: Which data is required, unique or validated (format, limits)?
+  base.05: What happens on failures (validation, network, external service) and what does the user see?
+  base.06: Are there destructive operations? Soft or hard delete, and is there a confirmation?
+  base.07: Are there calculations or sensitive values (money, dates, rounding, currency)?
+  base.08: How does the first access / empty state behave?
+  base.09: How is the app configured and deployed (variables, secrets, environments)?
+  base.10: What is the MVP definition of done (what must work to ship)?

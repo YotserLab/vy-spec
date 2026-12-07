@@ -1,0 +1,13 @@
+pack: api
+when: backend exposes an API (REST/GraphQL) to clients
+required_for:
+- M
+- L
+items:
+  api.01: Versioning and policy for breaking changes?
+  api.02: Standard error format (code, message, invalid fields) and HTTP status codes?
+  api.03: Authentication and scopes per endpoint?
+  api.04: Standardized pagination, filters and maximum limits?
+  api.05: Rate limit and informative headers?
+  api.06: Idempotency-Key on create/payment operations?
+  api.07: Documentation (OpenAPI) kept alongside the code?

@@ -1,0 +1,14 @@
+pack: integrations
+when: external APIs, webhooks or services
+required_for:
+- M
+- L
+items:
+  integrations.01: Which external systems and what is each one used for?
+  integrations.02: Authentication, usage limits and credential rotation?
+  integrations.03: Timeout, retry with backoff and idempotency in calls?
+  integrations.04: Behavior when the external service is down (fallback/degradation)?
+  integrations.05: 'Incoming webhooks: signature, ordering and duplicate events?'
+  integrations.06: 'Outgoing webhooks: retries, permanent failures and visibility to the user?'
+  integrations.07: Sandbox/mocks for development and testing?
+  integrations.08: Third-party versioning and contract changes?

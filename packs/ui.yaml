@@ -1,0 +1,14 @@
+pack: ui
+when: app with a user interface
+required_for:
+- M
+- L
+items:
+  ui.01: Do all screens have loading, empty, error and success states?
+  ui.02: 'Form validation: when does it happen and are there per-field messages?'
+  ui.03: Do destructive actions ask for confirmation and allow undo when possible?
+  ui.04: Is double click/resubmission blocked during the request?
+  ui.05: Protected routes, post-login redirect and 404 page?
+  ui.06: Responsiveness (mobile) and basic accessibility (keyboard, contrast, labels)?
+  ui.07: Language and formats (locale, date, currency); is i18n planned?
+  ui.08: 'Session expired in the middle of an action: what happens to what the user typed?'

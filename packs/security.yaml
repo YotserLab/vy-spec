@@ -1,0 +1,15 @@
+pack: security
+when: always (every app)
+required_for:
+- S
+- M
+- L
+items:
+  security.01: Is every external input validated on the server (type, size, format)?
+  security.02: Is authorization checked per resource/action in the backend, not just hidden in the UI?
+  security.03: Are secrets and keys kept out of the code and the repository?
+  security.04: Protection against injection (SQL/command) and XSS in rendered output?
+  security.05: CSRF/CORS/cookies (HttpOnly, Secure, SameSite) defined for the session mechanism used?
+  security.06: Rate limit or abuse protection on sensitive endpoints?
+  security.07: Is sensitive data masked in logs and error responses?
+  security.08: Are dependencies pinned and is there a plan to patch vulnerabilities?

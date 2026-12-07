@@ -1,0 +1,43 @@
+domain: tasks
+prefix: TSK
+summary: Lifecycle of personal tasks.
+entities:
+  Task: [id, title, description, due_date, status, created_at]
+states:
+  Task: "pending -> in_progress -> done | archived"
+permissions:
+  user: [create, edit, complete, archive, delete]
+rules:
+  TSK-R01: Title is required, 1 to 120 characters, and cannot be only whitespace.
+  TSK-R02: Due date, if provided, cannot be in the past at creation.
+  TSK-R03: Only a pending or in_progress task can be completed; a done task never goes back to pending.
+  TSK-R04: Archiving is a soft delete; archived tasks do not appear in the default listing.
+  TSK-R05: Permanent deletion requires confirmation and only applies to archived tasks.
+  TSK-R06: Listing sorts by due date ascending, then by created_at; tasks without a due date come last.
+  TSK-R07: If saving fails, show an error and keep what the user typed.
+  TSK-R08: With no tasks, the list shows an empty state with the action "create first task".
+use_cases:
+  TSK-UC01:
+    priority: P1
+    story: User creates a task and sees it in the list
+    rules: [TSK-R01, TSK-R02, TSK-R06, TSK-R07, TSK-R08]
+    acceptance:
+      - "Given no tasks, when the user opens the app, then the empty state offers 'create first task'"
+      - "Given the form, when the user saves the title 'Buy milk', then the task appears in the list"
+      - "Given the form, when the user saves an empty title, then an error is shown and nothing is saved"
+  TSK-UC02:
+    priority: P1
+    story: User completes a task
+    rules: [TSK-R03]
+    acceptance:
+      - "Given a pending task, when the user completes it, then its status is done"
+  TSK-UC03:
+    priority: P2
+    story: User archives and then permanently deletes a task
+    rules: [TSK-R04, TSK-R05]
+    acceptance:
+      - "Given a done task, when the user archives it, then it leaves the default list"
+      - "Given an archived task, when the user confirms deletion, then it is gone for good"
+edge_cases:
+  - "Save fails due to disk or network error -> TSK-R07"
+  - "Completing a task that is already done -> TSK-R03"

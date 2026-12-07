@@ -1,0 +1,16 @@
+size: S
+vision: Local web app for one person to organize personal tasks with due dates.
+users:
+  user: Person who organizes their own tasks
+scope: [create and edit tasks, complete, archive, delete, list by due date]
+out_of_scope: [login and accounts, sharing, notifications, sync, attachments]
+domains: [tasks]
+non_functional:
+  NF01: Listing up to 1000 tasks responds in under 300 ms (p95).
+  NF02: Title and description are escaped when rendered (no raw HTML).
+  NF03: Dependencies pinned in a lockfile.
+assumptions:
+  A01: Single-user app, no login (local execution).
+  A02: Language en-US and time zone America/Sao_Paulo.
+open_questions: []
+discarded_packs: {}

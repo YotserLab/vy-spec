@@ -1,0 +1,10 @@
+pack: audit
+when: sensitive, administrative or financial actions
+required_for:
+- M
+- L
+items:
+  audit.01: Which actions are logged (who, what, when, before/after)?
+  audit.02: Is the log immutable and who can query it?
+  audit.03: History retention and export?
+  audit.04: Correlation between the audit record and the request/trace id?

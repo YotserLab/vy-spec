@@ -1,0 +1,10 @@
+# Change to an existing spec. The domains stay the source of truth (current state);
+# this file records the delta. Removed rule IDs are never reused.
+feature: {{feature}}
+status: draft               # draft | approved | done
+summary: TODO one sentence - what changes and why
+adds: []                    # new rule IDs (already written in domains/)
+changes: []                 # rule IDs whose text changed
+removes: []                 # rule IDs deleted from domains/
+use_cases: []               # stories added or changed (e.g. ORD-UC03)
+tasks: []                   # tasks in tasks.yaml that implement this feature

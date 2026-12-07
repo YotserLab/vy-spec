@@ -1,0 +1,15 @@
+pack: data
+when: app that persists data
+required_for:
+- M
+- L
+items:
+  data.01: 'Concurrent editing: how to avoid overwrites (version/optimistic lock)?'
+  data.02: Idempotent creation (double click, retry) and idempotency keys?
+  data.03: Are operations that change several entities atomic (transaction)? What if it fails halfway?
+  data.04: Dates stored in UTC and shown in the user's time zone? Date-only vs. instant?
+  data.05: 'Soft delete: effect on uniqueness, listings, relations and restore?'
+  data.06: 'Migrations and backfill: order, rollback and existing data?'
+  data.07: Retention, backup and restore?
+  data.08: Identifiers (uuid/sequential) and what is exposed to the client?
+  data.09: 'Integrity: foreign keys, cascades and uniqueness constraints?'

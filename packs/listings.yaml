@@ -1,0 +1,13 @@
+pack: listings
+when: screens or endpoints that list, search or filter data
+required_for:
+- M
+- L
+items:
+  listings.01: Pagination (cursor or page), default and maximum size?
+  listings.02: Stable default sort order and which fields are sortable?
+  listings.03: Available filters and how they combine?
+  listings.04: 'Text search: fields, accents, case sensitivity, minimum characters?'
+  listings.05: Empty state and no-search-results state?
+  listings.06: 'Export (CSV/PDF): limits and permissions?'
+  listings.07: Performance with high volume (indexes, limits)?

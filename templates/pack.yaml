@@ -1,0 +1,6 @@
+# Project pack: team checklist. Same name as a skill pack replaces it.
+pack: {{name}}
+when: TODO when this pack applies
+required_for: [M, L]        # sizes where a decision is mandatory: S, M, L
+items:
+  {{name}}.01: TODO question that reveals a missing rule?

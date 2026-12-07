@@ -1,0 +1,21 @@
+# Cohesive business domain. Max. 15 rules; above that, split the domain.
+# Rules: 1 line, <= 500 characters, testable, 1 fact per rule, no repeating another rule.
+domain: {{name}}
+prefix: {{PREFIX}}
+summary: TODO one sentence
+entities:                   # Entity: [fields]
+  TODO: [id, TODO]
+states:                     # Entity: "a -> b -> c | d"  or  "na: reason"
+  TODO: "TODO"
+permissions:                # actor (from spec.users): [actions]  or  "na: reason"
+  TODO: [TODO]
+rules:
+  {{PREFIX}}-R01: TODO one-line rule (who, when, what happens)
+use_cases:                  # user stories; P1 = MVP, each one testable on its own
+  {{PREFIX}}-UC01:
+    priority: P1            # P1 | P2 | P3
+    story: TODO Actor does X to get Y
+    rules: [{{PREFIX}}-R01]
+    acceptance:             # "Given <state>, when <action>, then <result>"
+      - "Given TODO, when TODO, then TODO"
+edge_cases: []              # "situation -> {{PREFIX}}-R01" (each one points to a rule)

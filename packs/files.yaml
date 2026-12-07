@@ -1,0 +1,13 @@
+pack: files
+when: file upload, download or generation
+required_for:
+- M
+- L
+items:
+  files.01: Accepted types, extensions and maximum size?
+  files.02: Where are they stored and how is access protected (signed URL, permission)?
+  files.03: Validation of the real content (not just the extension) and malware scanning?
+  files.04: 'Asynchronous processing (thumbnails, OCR, conversion): states and failures?'
+  files.05: Per-user/plan limits and what happens when they are exceeded?
+  files.06: 'Removal: orphaned files and when is the record deleted?'
+  files.07: Names, collisions and special characters?

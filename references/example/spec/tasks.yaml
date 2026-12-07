@@ -1,0 +1,4 @@
+T01: {title: "Project setup with FastAPI, SQLite and lockfile", decisions: [D01, D02, D03], files: [pyproject.toml, app/main.py]}
+T02: {title: "Create task with validation and list it", story: TSK-UC01, rules: [TSK-R01, TSK-R02, TSK-R06, TSK-R07, TSK-R08], depends_on: [T01], files: [app/tasks.py]}
+T03: {title: "Complete task", story: TSK-UC02, rules: [TSK-R03], depends_on: [T02], files: [app/tasks.py]}
+T04: {title: "Archive and permanently delete", story: TSK-UC03, rules: [TSK-R04, TSK-R05], depends_on: [T02], files: [app/archive.py], parallel: true}

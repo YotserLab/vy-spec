@@ -1,0 +1,15 @@
+pack: auth
+when: app with login, accounts or identified users
+required_for:
+- M
+- L
+items:
+  auth.01: How does the user sign up and authenticate (email/password, SSO, magic link)?
+  auth.02: How does password/access recovery work and how long is the link valid?
+  auth.03: 'Session: duration, renewal, logout and revocation (all devices)?'
+  auth.04: 'Roles and permissions: where are they defined and how are they checked per resource?'
+  auth.05: Brute-force protection and account lockout?
+  auth.06: Must the email be verified before use? What can an unverified user do?
+  auth.07: 'Invites and onboarding: who invites, expiration, resending?'
+  auth.08: 'Deactivated/deleted account: what happens to sessions and data?'
+  auth.09: Is there MFA or API tokens? How are they issued and revoked?
