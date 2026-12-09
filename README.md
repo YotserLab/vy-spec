@@ -193,4 +193,6 @@ install.sh          links or copies the skill into a tool's skills folder
 ```sh
 pip install pyyaml pytest
 python -m pytest -q tests
+# or, with uv:
+uv run --with pytest --with pyyaml python -m pytest -q tests
 ```
