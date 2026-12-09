@@ -60,6 +60,8 @@
   .mmbar button:hover { border-color:var(--accent); color:var(--accent); }
   .mmbar .src { width:auto; padding:0 8px; font-size:11px; }
   .mmbar .zl { margin-left:auto; color:var(--dim); font-size:11px; align-self:center; }
+  .mm:fullscreen { display:flex; flex-direction:column; border-radius:0; }
+  .mm:fullscreen .stage { flex:1; max-height:none; }
   .hidden { display:none; }
   code, pre { background:var(--panel); border-radius:4px; }
   code { padding:1px 5px; }
@@ -83,6 +85,8 @@
   .gwrap { position:relative; background:var(--panel); border:1px solid var(--border);
            border-radius:8px; overflow:hidden; }
   #gcanvas { display:block; width:100%; height:560px; cursor:grab; touch-action:none; }
+  .gwrap:fullscreen { display:flex; flex-direction:column; border-radius:0; }
+  .gwrap:fullscreen #gcanvas { flex:1; height:auto; }
   #gcanvas.drag { cursor:grabbing; }
   .gtools { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:8px 10px;
             border-bottom:1px solid var(--border); background:var(--panel2); }
@@ -299,6 +303,7 @@ function diagram(title, code) {
       <button data-z="in"  title="zoom in">+</button>
       <button data-z="reset" title="reset">⟲</button>
       <button data-z="src" class="src" title="show source">&lt;/&gt;</button>
+      <button data-z="fs" title="fullscreen">⛶</button>
       <span class="zl">100%</span>
     </div>
     <div class="stage"><div class="mmi"></div></div>
@@ -429,6 +434,7 @@ for (const el of document.querySelectorAll('.mm')) {
     if (z === 'out') s = Math.max(s/1.25, 0.1);
     if (z === 'reset') { s = 1; x = 0; y = 0; }
     if (z === 'src') { pre.classList.toggle('hidden'); return; }
+    if (z === 'fs') { (document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen?.()).catch?.(()=>{}); return; }
     apply();
   });
   stage.addEventListener('wheel', e => {
@@ -518,23 +524,27 @@ for (const el of document.querySelectorAll('.mm')) {
     tools.insertAdjacentHTML('beforeend',
       `<span class="gchip" data-k="${k}" style="color:${KCOLOR[k]}">● ${k} <b>${c}</b></span>`);
   }
-  tools.insertAdjacentHTML('beforeend', '<button class="gbtn" id="greheat" title="re-layout">↻ layout</button>');
+  tools.insertAdjacentHTML('beforeend',
+    '<button class="gbtn" id="greheat" title="re-layout">↻ layout</button>' +
+    '<button class="gbtn" id="gfs" title="fullscreen">⛶</button>');
   tools.addEventListener('click', e => {
-    const g = e.target.closest('.gchip'); 
+    const g = e.target.closest('.gchip');
     if (g) { const k=g.dataset.k; hidden.has(k)?hidden.delete(k):hidden.add(k); g.classList.toggle('off'); reheat(); return; }
     if (e.target.id === 'greheat') { for (const n of N.values()) { n.x=(Math.random()-.5)*500; n.y=(Math.random()-.5)*350; } reheat(1); }
+    if (e.target.id === 'gfs') (document.fullscreenElement ? document.exitFullscreen() : cv.parentElement.requestFullscreen()).catch?.(()=>{});
   });
 
   // sizing (DPR aware)
   let W=0, H=0;
   function resize() {
     const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio||1;
-    W = r.width; H = 560;
+    W = r.width; H = r.height;
     cv.width = W*dpr; cv.height = H*dpr;
     ctx.setTransform(dpr,0,0,dpr,0,0);
   }
   resize();
   addEventListener('resize', resize);
+  document.addEventListener('fullscreenchange', resize);
 
   // view transform + camera
   let vs = 1, vx = 0, vy = 0;
