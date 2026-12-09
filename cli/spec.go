@@ -171,6 +171,7 @@ func LoadSpec(dir string) (*Export, error) {
 
 	doms := map[string]map[string]interface{}{}
 	entDom := map[string]string{}
+	entFields := map[string][]string{}
 	for _, name := range ex.Domains {
 		dom, err := loadYAML(filepath.Join(dir, "domains", name+".yaml"))
 		if err != nil {
@@ -179,8 +180,9 @@ func LoadSpec(dir string) (*Export, error) {
 		doms[name] = dom
 		ex.Prefixes[name] = str(dom["prefix"])
 		if ents, ok := dom["entities"].(map[string]interface{}); ok {
-			for en := range ents {
+			for en, fields := range ents {
 				entDom[en] = name
+				entFields[en] = strs(fields)
 			}
 		}
 		for rid, txt := range asMap(dom["rules"]) {
@@ -211,11 +213,12 @@ func LoadSpec(dir string) (*Export, error) {
 	if dm, ok := plan["data_model"].(map[string]interface{}); ok {
 		for en, v := range dm {
 			e := Entity{Name: en, Domain: entDom[en], Fields: []string{}, Relations: []Relation{}}
+			delete(entFields, en)
 			fields, rels := v, interface{}(nil)
 			if d, ok := v.(map[string]interface{}); ok {
 				fields, rels = d["fields"], d["relations"]
 			}
-			e.Fields = strs(fields)
+			e.Fields = nn(strs(fields))
 			for _, r := range asList(rels) {
 				if rm, ok := r.(map[string]interface{}); ok {
 					e.Relations = append(e.Relations, Relation{
@@ -224,6 +227,11 @@ func LoadSpec(dir string) (*Export, error) {
 			}
 			ex.Entities = append(ex.Entities, e)
 		}
+	}
+	// entities declared only in domains/ (no data_model yet) still show up
+	for en, fields := range entFields {
+		ex.Entities = append(ex.Entities, Entity{
+			Name: en, Domain: entDom[en], Fields: nn(fields), Relations: []Relation{}})
 	}
 	sortByName(ex.Entities)
 
