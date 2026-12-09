@@ -27,7 +27,7 @@ func renderViewer(dir string) (string, error) {
 	}
 	// escape for safe embedding inside a <script> block
 	safe := strings.ReplaceAll(string(data), "</", "<\\/")
-	return strings.Replace(viewerHTML, jsonMarker, "const __SPEC__ = "+safe+";", 1), nil
+	return strings.Replace(viewerHTML, jsonMarker, "window.__SPEC__ = "+safe+";", 1), nil
 }
 
 func cmdView(dir, out string) error {
