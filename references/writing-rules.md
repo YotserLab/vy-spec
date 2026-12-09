@@ -38,3 +38,10 @@ Text containing `: ` needs quotes. IDs: rule `ORD-R01`, story `ORD-UC01`, non-fu
 
 ## Decisions (spec_version 2)
 A `D01` can be a one-line string or an ADR-lite dict: `decision`, `because`, `rejected`, `accepted_loss`, `revisit_when`. Put rejected alternatives in `rejected` — the forbidden/hyped-tech checks do not scan it. `constraints` in `spec.yaml` records the real limits (team, deadline, budget, infra) that decisions must cite.
+
+## Data for diagram generators (spec_version 2)
+The spec is the single source for generated diagrams — keep the data structured:
+- `data_model` entity as dict: `fields` (strings) + `relations` — `{to: OtherEntity, kind: one-to-many|many-to-one|one-to-one|many-to-many, via: field}`.
+- `contracts` entry as dict: `kind` (http|event|queue|job|screen), `producer`, `consumers` (domain or `external` names), `idempotency`, `on_failure` (required for async kinds), `rules`.
+- `states` strings (`a -> b | c`) and `tasks.depends_on` already parse into state and dependency graphs.
+`check.py export` prints all of it as one normalized JSON.

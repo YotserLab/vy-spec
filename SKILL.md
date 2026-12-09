@@ -20,7 +20,7 @@ Read the first word after `/vy-spec` and run that section. Everything after it i
 | `feature <name> <description>` | [feature](#feature-change-an-existing-spec): delta on an existing spec |
 | `implement [T03\|mvp]` | [implement](#implement): task loop until `finish` |
 | `next`, `done <T01>`, `finish` | One step of the loop: run `CHECK next --start`, `CHECK done T01` or `CHECK finish` and act on the output |
-| `check`, `trace`, `report` | Run `CHECK check --plan` (or `check` if there is no plan yet), `CHECK trace --strict`, `CHECK report`; fix what they report |
+| `check`, `trace`, `report`, `export` | Run `CHECK check --plan` (or `check` if there is no plan yet), `CHECK trace --strict`, `CHECK report`; fix what they report. `CHECK export` prints the spec as JSON for diagram generators |
 | *(nothing)* or `status` | Run `CHECK status`, tell the user where the project is and offer the suggested next command |
 
 No known command but a description (`/vy-spec an orders app`)? Treat it as `new <description>`.
@@ -58,7 +58,7 @@ Follow `references/adopt.md`: read the code, write the spec of what the system *
 ```
 CHECK plan                    # creates spec/plan.yaml and spec/tasks.yaml
 ```
-- `spec/plan.yaml`: `stack` per layer, technical `decisions` (`D01` — one line with the reason, or an ADR-lite dict: `decision`, `because`, `rejected`, `accepted_loss`, `revisit_when`), `data_model` (every domain entity), `contracts` (endpoints/events/screens citing the rules they implement), optional `structure`. Business rules stay in the domains; the plan only cites IDs. In `spec_version: 2` the gate also blocks tech in `constraints.infra_forbidden` and requires hyped tech (kubernetes, kafka, event-sourcing, microservices, service-mesh) to be justified by a decision citing an NF or a constraint.
+- `spec/plan.yaml`: `stack` per layer, technical `decisions` (`D01` — one line with the reason, or an ADR-lite dict: `decision`, `because`, `rejected`, `accepted_loss`, `revisit_when`), `data_model` (every domain entity; an entity may be a dict with `fields` + `relations` — `{to, kind, via}` — feeding ER diagram generators), `contracts` (string citing rules, or a dict: `kind` http|event|queue|job|screen, `producer`, `consumers`, `idempotency`, `on_failure` — required for async kinds — `rules`), optional `external` systems and `structure`. Business rules stay in the domains; the plan only cites IDs. In `spec_version: 2` the gate also blocks tech in `constraints.infra_forbidden` and requires hyped tech (kubernetes, kafka, event-sourcing, microservices, service-mesh) to be justified by a decision citing an NF or a constraint.
 - `spec/tasks.yaml`: small vertical slices in dependency order:
 ```yaml
 T01: {title: "Project setup", decisions: [D01], files: [pyproject.toml]}

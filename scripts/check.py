@@ -13,6 +13,7 @@ Usage (from inside the project):
   check.py feature <name>           creates spec/features/NNN-<name>.yaml (change to an existing spec)
   check.py check [--plan]           validates the spec (exit 1 if there are problems)
   check.py report                   generates spec/SPEC.md (readable view)
+  check.py export                   prints the spec as normalized JSON (entities, states, contracts, tasks) for diagram generators
   check.py trace [--strict] [--to-tasks]
                                     cross-checks rule IDs against code and tests
   check.py next [--start]           shows the next ready task (MVP first); --start marks it doing
@@ -50,6 +51,9 @@ SPEC_VERSION = 2
 HYPE_RE = re.compile(r"\b(kubernetes|k8s|kafka|event[- ]sourcing|microservices?|service[- ]mesh)\b", re.I)
 JUSTIFY_RE = re.compile(r"\bNF\d{2,3}\b|\bconstraints?\b", re.I)
 DEC_KEYS = ("decision", "because", "rejected", "accepted_loss", "revisit_when")
+CONTRACT_KINDS = ("http", "event", "queue", "job", "screen")
+ASYNC_KINDS = ("event", "queue", "job")
+REL_KINDS = ("one-to-one", "one-to-many", "many-to-one", "many-to-many")
 
 
 # ---------- util ----------
@@ -423,7 +427,7 @@ def check_checklist(d, spec, known, E, W, stats):
         E.append(f"pack '{name}': {len(ids)} pending items ({', '.join(ids)})")
 
 
-def check_tech_plan(d, ctx, require, E, spec=None):
+def check_tech_plan(d, ctx, require, E, W, spec=None):
     f = d / "plan.yaml"
     if not f.exists():
         if require:
@@ -481,26 +485,68 @@ def check_tech_plan(d, ctx, require, E, spec=None):
             if m and not JUSTIFY_RE.search(decision_full(v)):
                 E.append(f"plan.yaml: {k} uses '{m.group(0)}': cite the NF or constraint that justifies it "
                          "(the 'rejected' field is not scanned)")
+    ext = p.get("external")
+    if ext is not None and not str_list(ext):
+        E.append("plan.yaml: 'external' must be a list of external system names")
+    actors = set(map(str, (spec or {}).get("domains") or [])) | set(map(str, ext or []))
     dm = p.get("data_model")
     if isinstance(dm, dict) and dm:
         for en, fields in dm.items():
             if str(en) not in ctx["entities"]:
                 E.append(f"plan.yaml: data_model entity '{en}' is not in any domain")
+            rels = []
+            if isinstance(fields, dict):
+                if ver < 2:
+                    E.append(f"plan.yaml: data_model.{en} uses the dict form, which needs spec_version: 2")
+                rels = fields.get("relations")
+                fields = fields.get("fields")
+                if rels is not None and not isinstance(rels, list):
+                    E.append(f"plan.yaml: data_model.{en}.relations must be a list")
+                    rels = []
             if not str_list(fields) or not fields:
                 E.append(f"plan.yaml: data_model.{en} needs a list of 'field: type constraints'")
+            for rel in rels or []:
+                if not isinstance(rel, dict) or str(rel.get("to")) not in ctx["entities"]:
+                    E.append(f"plan.yaml: data_model.{en}.relations items need 'to' = a known entity")
+                elif str(rel.get("kind")) not in REL_KINDS:
+                    E.append(f"plan.yaml: data_model.{en} -> {rel.get('to')}: "
+                             f"kind must be one of {', '.join(REL_KINDS)}")
         for en in sorted(ctx["entities"] - set(map(str, dm))):
             E.append(f"plan.yaml: entity '{en}' is missing from data_model")
     elif not is_na(dm):
         E.append("plan.yaml: 'data_model' must be a structure or 'na: reason'")
     ct = p.get("contracts")
     if isinstance(ct, dict) and ct:
+        edges = {}
         for k, v in ct.items():
+            if isinstance(v, dict):
+                if ver < 2:
+                    E.append(f"plan.yaml: contract '{k}' uses the dict form, which needs spec_version: 2")
+                if str(v.get("kind")) not in CONTRACT_KINDS:
+                    E.append(f"plan.yaml: contract '{k}' needs 'kind': {' | '.join(CONTRACT_KINDS)}")
+                for side in ("producer", "consumers"):
+                    vv = v.get(side)
+                    names = vv if isinstance(vv, list) else [vv] if vv else []
+                    for n in names:
+                        if str(n) not in actors:
+                            E.append(f"plan.yaml: contract '{k}' {side} '{n}' is not a domain "
+                                     "or an entry in 'external'")
+                if str(v.get("kind")) in ASYNC_KINDS \
+                        and not (is_na(v.get("on_failure")) or is_str(v.get("on_failure"))):
+                    E.append(f"plan.yaml: contract '{k}' is async: needs 'on_failure' (or 'na: reason')")
+                cons = v.get("consumers")
+                cons = cons if isinstance(cons, list) else [cons] if cons else []
+                for c in cons:
+                    edges.setdefault(str(c), []).append(str(v.get("producer") or k))
             ids = RULE_RE.findall(str(v))
             if not ids:
                 E.append(f"plan.yaml: contract '{k}' does not cite any rule")
             for i in ids:
                 if i not in ctx["rules"]:
                     E.append(f"plan.yaml: contract '{k}' cites unknown rule '{i}'")
+        _, cycles = topo_order({c: {"depends_on": ps} for c, ps in edges.items()})
+        for cyc in cycles:
+            W.append("plan.yaml: contract cycle between domains: " + " -> ".join(cyc))
     elif not is_na(ct):
         E.append("plan.yaml: 'contracts' must be a structure or 'na: reason'")
     return {str(k): v for k, v in decisions.items()}
@@ -659,7 +705,7 @@ def run_check(d, plan=False):
     if ucs and not any(v.get("priority") == "P1" for v in ucs.values()):
         E.append("no P1 use case: the MVP needs at least one P1 story")
     ctx = {"rules": rules, "ucs": ucs, "entities": entities}
-    ctx["decisions"] = check_tech_plan(d, ctx, plan, E, spec)
+    ctx["decisions"] = check_tech_plan(d, ctx, plan, E, W, spec)
     known = (set(rules) | set(map(str, spec["assumptions"])) | set(map(str, spec["non_functional"]))
              | set(ctx["decisions"]))
     check_checklist(d, spec, known, E, W, stats)
@@ -870,8 +916,28 @@ def cmd_report(a):
                 L += [f"  - {dk}: {v[dk]}" for dk in DEC_KEYS[1:] if v.get(dk)]
             else:
                 L.append(f"- `{k}` {v}")
+        dm = p.get("data_model")
+        if isinstance(dm, dict):
+            L.append("\n## Data model")
+            for en, v in dm.items():
+                flds = v.get("fields") if isinstance(v, dict) else v
+                L.append(f"- **{en}**: {', '.join(map(str, flds or []))}")
+                for rel in (v.get("relations") or []) if isinstance(v, dict) else []:
+                    L.append(f"  - {rel.get('via') or en} -> {rel.get('to')} ({rel.get('kind')})")
         if isinstance(p.get("contracts"), dict):
-            L += [f"- Contract `{k}`: {v}" for k, v in p["contracts"].items()]
+            L.append("\n## Contracts")
+            for k, v in p["contracts"].items():
+                if isinstance(v, dict):
+                    cons = v.get("consumers")
+                    cons = cons if isinstance(cons, list) else [cons] if cons else []
+                    flow = " -> ".join([str(v.get("producer") or "?")] + [str(c) for c in cons])
+                    L.append(f"- Contract `{k}` [{v.get('kind')}] {flow} "
+                             f"({', '.join(map(str, v.get('rules') or []))})")
+                    for extra in ("idempotency", "on_failure"):
+                        if v.get(extra):
+                            L.append(f"  - {extra}: {v[extra]}")
+                else:
+                    L.append(f"- Contract `{k}`: {v}")
     tf = d / "tasks.yaml"
     if tf.exists():
         tasks = {str(k): v for k, v in (yaml.safe_load(tf.read_text(encoding="utf-8")) or {}).items()
@@ -1183,6 +1249,57 @@ def cmd_finish(a):
         print("LOGWORK.md: record the final entry (tasks done, deviations, leftovers); update HANDOFF.md if present")
 
 
+def cmd_export(a):
+    d = Path(a.dir)
+    spec = yaml.safe_load((d / "spec.yaml").read_text(encoding="utf-8")) or {}
+    doms = {}
+    for name in spec.get("domains") or []:
+        f = d / "domains" / f"{name}.yaml"
+        if f.exists():
+            doms[name] = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+    pf = d / "plan.yaml"
+    p = yaml.safe_load(pf.read_text(encoding="utf-8")) or {} if pf.exists() else {}
+    ent_dom = {str(en): dn for dn, dom in doms.items() for en in (dom.get("entities") or {})}
+    entities = []
+    for en, v in ((p.get("data_model") or {}).items() if isinstance(p.get("data_model"), dict) else []):
+        rels, flds = [], v
+        if isinstance(v, dict):
+            rels, flds = v.get("relations") or [], v.get("fields") or []
+        entities.append({"name": str(en), "domain": ent_dom.get(str(en)),
+                         "fields": [str(x) for x in flds],
+                         "relations": [{"to": str(r.get("to")), "kind": r.get("kind"), "via": r.get("via")}
+                                       for r in rels if isinstance(r, dict)]})
+    states = []
+    for dn, dom in doms.items():
+        for en, flow in (dom.get("states") or {}).items():
+            edges = []
+            for chain in str(flow).split("|"):
+                seq = [s.strip() for s in chain.split("->") if s.strip()]
+                edges += [[a, b] for a, b in zip(seq, seq[1:])]
+            states.append({"entity": str(en), "domain": dn, "edges": edges})
+    contracts = []
+    ct = p.get("contracts")
+    for k, v in (ct.items() if isinstance(ct, dict) else []):
+        if isinstance(v, dict):
+            contracts.append({"name": str(k), "kind": v.get("kind"), "producer": v.get("producer"),
+                              "consumers": v.get("consumers") or [], "rules": v.get("rules") or [],
+                              "idempotency": v.get("idempotency"), "on_failure": v.get("on_failure")})
+        else:
+            contracts.append({"name": str(k), "kind": "http", "rules": RULE_RE.findall(str(v))})
+    tasks = []
+    tf = d / "tasks.yaml"
+    if tf.exists():
+        for tid, v in (yaml.safe_load(tf.read_text(encoding="utf-8")) or {}).items():
+            if isinstance(v, dict):
+                tasks.append({"id": str(tid), "title": v.get("title"), "story": v.get("story"),
+                              "rules": v.get("rules") or [], "depends_on": v.get("depends_on") or [],
+                              "status": v.get("status", "todo")})
+    print(json.dumps({"spec_version": spec.get("spec_version") or 1, "size": spec.get("size"),
+                      "domains": spec.get("domains") or [], "external": p.get("external") or [],
+                      "entities": entities, "states": states, "contracts": contracts, "tasks": tasks},
+                     indent=2, ensure_ascii=False))
+
+
 def cmd_status(a):
     d = Path(a.dir)
 
@@ -1244,10 +1361,12 @@ def main():
     fi = sub.add_parser("finish", parents=[common])
     fi.add_argument("--src", nargs="*")
     sub.add_parser("status", parents=[common])
+    sub.add_parser("export", parents=[common])
     a = ap.parse_args()
     {"init": cmd_init, "domain": cmd_domain, "packs": cmd_packs, "plan": cmd_plan,
      "feature": cmd_feature, "check": cmd_check, "report": cmd_report, "trace": cmd_trace,
-     "next": cmd_next, "done": cmd_done, "finish": cmd_finish, "status": cmd_status}[a.cmd](a)
+     "next": cmd_next, "done": cmd_done, "finish": cmd_finish, "status": cmd_status,
+     "export": cmd_export}[a.cmd](a)
 
 
 if __name__ == "__main__":

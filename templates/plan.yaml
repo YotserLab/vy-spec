@@ -3,8 +3,9 @@ stack:                      # layer: choice (only what is decided)
   TODO: TODO
 decisions:                  # D01: "decision (why)" string, or dict (spec_version 2):
   D01: TODO                 #   {decision, because, rejected, accepted_loss, revisit_when}
-data_model:                 # Entity (from domains): ["field: type constraints"]  or  "na: reason"
-  TODO: ["id: TODO"]
-contracts:                  # endpoint/event/screen: cited rules  or  "na: reason"
-  TODO: "TODO -> PREF-R01"
+data_model:                 # Entity (from domains): ["field: type constraints"] or {fields: [...],
+  TODO: ["id: TODO"]        #   relations: [{to: Entity, kind: one-to-one|one-to-many|many-to-one|many-to-many, via: field}]} or "na: reason"
+contracts:                  # "name": "text -> RULE" or dict {kind: http|event|queue|job|screen, producer,
+  TODO: "TODO -> PREF-R01"  #   consumers, idempotency, on_failure (required for event/queue/job), rules}
+external: []                # outside systems that produce/consume contracts (spec_version 2)
 structure: []               # main folders/files (optional)
