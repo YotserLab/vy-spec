@@ -1,4 +1,5 @@
 # Root spec. One sentence per item. Text containing ": " needs quotes.
+spec_version: 2           # spec format version; the gate applies the matching rules
 size: {{size}}              # S (up to 2 domains) | M (up to 6) | L (no limit)
 vision: TODO one sentence - who it is for and what problem it solves
 users:                      # role: short description
@@ -8,6 +9,7 @@ out_of_scope: [TODO]        # what is NOT in (required: prevents invention)
 domains: []                 # filled by: check.py domain <name> <PREFIX>
 non_functional:             # NF01: measurable requirement (performance, availability...)
   NF01: TODO
+constraints: "na: fill for M/L"  # real limits shaping architecture: team, deadline, budget_monthly, infra_allowed, infra_forbidden; M: dict or na:, L: non-empty dict
 assumptions: {}             # A01: what you assumed without confirming with the user
 open_questions: []          # questions still open; must be empty to pass
 discarded_packs: {}         # pack: reason (>= 5 characters) - packs that do not apply

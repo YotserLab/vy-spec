@@ -35,3 +35,6 @@ Each acceptance scenario becomes at least one test. A scenario without a rule be
 
 ## YAML
 Text containing `: ` needs quotes. IDs: rule `ORD-R01`, story `ORD-UC01`, non-functional `NF01`, assumption `A01`, decision `D01`, task `T01`.
+
+## Decisions (spec_version 2)
+A `D01` can be a one-line string or an ADR-lite dict: `decision`, `because`, `rejected`, `accepted_loss`, `revisit_when`. Put rejected alternatives in `rejected` — the forbidden/hyped-tech checks do not scan it. `constraints` in `spec.yaml` records the real limits (team, deadline, budget, infra) that decisions must cite.

@@ -4,7 +4,12 @@ stack:
   frontend: Server-rendered HTML (Jinja2) + htmx
   tests: pytest
 decisions:
-  D01: "SQLite file in ./data: single local user, no server to run (A01)."
+  D01:
+    decision: "SQLite file in ./data, no server to run"
+    because: "constraints: single local user (A01), zero budget"
+    rejected: "Postgres server"
+    accepted_loss: "No concurrent writes beyond one process"
+    revisit_when: "more than one user or device needs access"
   D02: "Jinja2 autoescape on for every template (NF02)."
   D03: "uv lockfile pins all dependencies (NF03)."
 data_model:

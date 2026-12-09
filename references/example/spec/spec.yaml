@@ -1,3 +1,4 @@
+spec_version: 2
 size: S
 vision: Local web app for one person to organize personal tasks with due dates.
 users:
@@ -9,6 +10,11 @@ non_functional:
   NF01: Listing up to 1000 tasks responds in under 300 ms (p95).
   NF02: Title and description are escaped when rendered (no raw HTML).
   NF03: Dependencies pinned in a lockfile.
+constraints:
+  team: "1 developer, no dedicated ops"
+  budget_monthly: "R$ 0"
+  infra_allowed: [local-machine]
+  infra_forbidden: [kubernetes, managed-cloud]
 assumptions:
   A01: Single-user app, no login (local execution).
   A02: Language en-US and time zone America/Sao_Paulo.

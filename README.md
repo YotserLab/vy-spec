@@ -143,7 +143,7 @@ All commands accept `--dir <folder>` (default `spec`).
 ## Spec layout
 ```
 spec/
-  spec.yaml          vision, users, scope, out_of_scope, domains, NF01, A01, open questions
+  spec.yaml          spec_version, vision, users, scope, out_of_scope, domains, NF01, constraints, A01, open questions
   domains/*.yaml     entities, states, permissions, rules (ORD-R01), use cases (ORD-UC01), edge cases
   checklist.yaml     pack items answered "yes ORD-R01" | "na: reason" | "?"
   plan.yaml          stack, decisions (D01), data_model, contracts, structure
@@ -176,6 +176,7 @@ A complete spec that passes `check --plan` is in `references/example/spec/`.
 - Tasks: known rules, decisions, stories and dependencies; no cycles; no P1 task depending on P2/P3; warning when parallel tasks touch the same files.
 - `--plan`: `plan.yaml` exists, every domain entity is in `data_model`, contracts cite rules, every rule and story is in a task.
 - Features: added/changed IDs exist, removed IDs are gone and never reused, a `done` feature only references `done` tasks.
+- `spec_version: 2` adds: `constraints` required for M (dict or `na:`) and L (non-empty dict); decisions may be an ADR-lite dict (`decision`, `because`, `rejected`, `accepted_loss`, `revisit_when`); tech listed in `constraints.infra_forbidden` is blocked in `stack`/decisions; hyped tech (kubernetes, kafka, event-sourcing, microservices, service-mesh) requires a decision citing an NF or a constraint. Specs without `spec_version` keep the v1 rules.
 
 ## Repository layout
 ```

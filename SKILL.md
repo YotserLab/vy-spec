@@ -45,7 +45,7 @@ CHECK domain orders ORD       # one per business domain (prefix of 2-6 letters)
 ```
 Packs that must be decided: `base` and `security` (any size); the others in M/L. A pack that does not apply goes in `discarded_packs` with a reason. Project packs (`spec/packs/*.yaml`) are listed as `[project]`; one with the same name as a skill pack replaces it.
 4. **Fill in the spec.** Formats: `references/writing-rules.md`. Valid example: `references/example/spec/`.
-   - `spec/spec.yaml`: vision, users, scope and **out of scope**, domains, non-functional (`NF01`), assumptions (`A01`), open questions, discarded packs.
+   - `spec/spec.yaml`: `spec_version`, vision, users, scope and **out of scope**, domains, non-functional (`NF01`), `constraints` (team, deadline, budget, `infra_allowed`/`infra_forbidden` — optional in S, dict or `na:` in M, non-empty dict in L), assumptions (`A01`), open questions, discarded packs.
    - `spec/domains/<name>.yaml`: entities, states, permissions, rules, use cases, edge cases. Use cases are **prioritized stories** (`ORD-UC01`): `priority` P1/P2/P3, `story`, the `rules` it uses and at least one `acceptance` scenario `"Given ..., when ..., then ..."`. P1 stories are the MVP; at least one is required. More than 15 rules: split the domain.
    - `spec/checklist.yaml`: answer each item `"yes ORD-R03"` (cite what covers it), `"na: reason"` or `"?"`. A `yes` without a matching rule is a gap: write the rule.
 5. **Gate.** `CHECK check` until `OK`. Do not add content just to silence the script: if an item does not apply, use `na:` with a real reason.
@@ -58,7 +58,7 @@ Follow `references/adopt.md`: read the code, write the spec of what the system *
 ```
 CHECK plan                    # creates spec/plan.yaml and spec/tasks.yaml
 ```
-- `spec/plan.yaml`: `stack` per layer, technical `decisions` (`D01`, one line with the reason), `data_model` (every domain entity), `contracts` (endpoints/events/screens citing the rules they implement), optional `structure`. Business rules stay in the domains; the plan only cites IDs.
+- `spec/plan.yaml`: `stack` per layer, technical `decisions` (`D01` — one line with the reason, or an ADR-lite dict: `decision`, `because`, `rejected`, `accepted_loss`, `revisit_when`), `data_model` (every domain entity), `contracts` (endpoints/events/screens citing the rules they implement), optional `structure`. Business rules stay in the domains; the plan only cites IDs. In `spec_version: 2` the gate also blocks tech in `constraints.infra_forbidden` and requires hyped tech (kubernetes, kafka, event-sourcing, microservices, service-mesh) to be justified by a decision citing an NF or a constraint.
 - `spec/tasks.yaml`: small vertical slices in dependency order:
 ```yaml
 T01: {title: "Project setup", decisions: [D01], files: [pyproject.toml]}

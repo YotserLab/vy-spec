@@ -46,6 +46,10 @@ PRIORITIES = ("P1", "P2", "P3")
 TASK_STATUS = ("todo", "doing", "done")
 FEATURE_STATUS = ("draft", "approved", "done")
 SIZES = ("S", "M", "L")
+SPEC_VERSION = 2
+HYPE_RE = re.compile(r"\b(kubernetes|k8s|kafka|event[- ]sourcing|microservices?|service[- ]mesh)\b", re.I)
+JUSTIFY_RE = re.compile(r"\bNF\d{2,3}\b|\bconstraints?\b", re.I)
+DEC_KEYS = ("decision", "because", "rejected", "accepted_loss", "revisit_when")
 
 
 # ---------- util ----------
@@ -80,6 +84,14 @@ def is_na(v):
 
 def str_list(v):
     return isinstance(v, list) and all(is_str(x) for x in v)
+
+
+def decision_text(v):
+    return str(v.get("decision") or "") if isinstance(v, dict) else str(v)
+
+
+def decision_full(v):
+    return " ".join(str(x) for x in v.values() if x) if isinstance(v, dict) else str(v)
 
 
 def struct_or_na(dom, key, tag, E):
@@ -227,6 +239,31 @@ def check_spec(spec, E, W):
             E.append(f"spec.yaml: discarded_packs.{k} needs a reason (>= 5 characters)")
     if len(spec["scope"]) > 12:
         W.append("scope has more than 12 items: consider splitting into phases")
+    ver = spec.get("spec_version") or 1
+    if not isinstance(ver, int) or isinstance(ver, bool) or ver < 1:
+        E.append("spec.yaml: 'spec_version' must be a positive integer")
+    elif ver > SPEC_VERSION:
+        E.append(f"spec.yaml: spec_version {ver} is newer than this check.py "
+                 f"(max {SPEC_VERSION}); upgrade the skill")
+    if ver >= 2:
+        cs = spec.get("constraints")
+        if isinstance(cs, dict):
+            if not cs and spec["size"] == "L":
+                E.append("spec.yaml: size L needs non-empty 'constraints'")
+            for k in ("infra_allowed", "infra_forbidden"):
+                if k in cs and not str_list(cs[k]):
+                    E.append(f"spec.yaml: constraints.{k} must be a list of names")
+        elif is_str(cs):
+            if spec["size"] == "L":
+                E.append("spec.yaml: size L needs 'constraints' with real values, not 'na:'")
+            elif not is_na(cs):
+                E.append("spec.yaml: 'constraints' must be a structure or 'na: reason'")
+        elif cs is not None:
+            E.append("spec.yaml: 'constraints' must be a structure or 'na: reason'")
+        elif spec["size"] == "M":
+            E.append("spec.yaml: size M needs 'constraints' (dict) or 'na: reason'")
+        elif spec["size"] == "L":
+            E.append("spec.yaml: size L needs 'constraints' (team, deadline, budget, infra)")
     return True
 
 
@@ -386,7 +423,7 @@ def check_checklist(d, spec, known, E, W, stats):
         E.append(f"pack '{name}': {len(ids)} pending items ({', '.join(ids)})")
 
 
-def check_tech_plan(d, ctx, require, E):
+def check_tech_plan(d, ctx, require, E, spec=None):
     f = d / "plan.yaml"
     if not f.exists():
         if require:
@@ -402,13 +439,48 @@ def check_tech_plan(d, ctx, require, E):
     if not isinstance(decisions, dict):
         E.append("plan.yaml: 'decisions' must map D01 -> 'decision (why)'")
         decisions = {}
+    ver = spec.get("spec_version") or 1 if spec else 1
+    ver = ver if isinstance(ver, int) and not isinstance(ver, bool) else 1
     for k, v in decisions.items():
         if not re.fullmatch(r"D\d{2,3}", str(k)):
             E.append(f"plan.yaml: invalid decision id {k} (use D01)")
-        if not is_str(v):
+        if isinstance(v, dict):
+            if ver < 2:
+                E.append(f"plan.yaml: {k} uses the dict form, which needs spec_version: 2")
+            if not is_str(v.get("decision")):
+                E.append(f"plan.yaml: {k} dict needs a 'decision' text")
+            for dk, dv in v.items():
+                if dk not in DEC_KEYS:
+                    W.append(f"plan.yaml: {k} has unknown key '{dk}'")
+                elif not is_str(dv):
+                    E.append(f"plan.yaml: {k}.{dk} needs text")
+                elif len(dv) > MAX_LEN:
+                    E.append(f"plan.yaml: {k}.{dk} has {len(dv)} characters (max. {MAX_LEN})")
+        elif not is_str(v):
             E.append(f"plan.yaml: {k} has no text")
         elif len(v) > MAX_LEN:
             E.append(f"plan.yaml: {k} has {len(v)} characters (max. {MAX_LEN})")
+    if ver >= 2:
+        cs = spec.get("constraints") if spec else None
+        forbidden = cs.get("infra_forbidden") or [] if isinstance(cs, dict) else []
+        for layer, choice in (stack or {}).items():
+            for bad in forbidden:
+                if re.search(rf"\b{re.escape(str(bad))}\b", str(choice), re.I):
+                    E.append(f"plan.yaml: stack.{layer} uses '{bad}', forbidden by constraints.infra_forbidden")
+            m = HYPE_RE.search(str(choice))
+            if m and not any(HYPE_RE.search(decision_text(dv)) and JUSTIFY_RE.search(decision_full(dv))
+                             for dv in decisions.values()):
+                E.append(f"plan.yaml: stack.{layer} uses '{m.group(0)}': "
+                         "justify it in a decision citing an NF or a constraint")
+        for k, v in decisions.items():
+            chosen = decision_text(v)
+            for bad in forbidden:
+                if re.search(rf"\b{re.escape(str(bad))}\b", chosen, re.I):
+                    E.append(f"plan.yaml: {k} chooses '{bad}', forbidden by constraints.infra_forbidden")
+            m = HYPE_RE.search(chosen)
+            if m and not JUSTIFY_RE.search(decision_full(v)):
+                E.append(f"plan.yaml: {k} uses '{m.group(0)}': cite the NF or constraint that justifies it "
+                         "(the 'rejected' field is not scanned)")
     dm = p.get("data_model")
     if isinstance(dm, dict) and dm:
         for en, fields in dm.items():
@@ -587,7 +659,7 @@ def run_check(d, plan=False):
     if ucs and not any(v.get("priority") == "P1" for v in ucs.values()):
         E.append("no P1 use case: the MVP needs at least one P1 story")
     ctx = {"rules": rules, "ucs": ucs, "entities": entities}
-    ctx["decisions"] = check_tech_plan(d, ctx, plan, E)
+    ctx["decisions"] = check_tech_plan(d, ctx, plan, E, spec)
     known = (set(rules) | set(map(str, spec["assumptions"])) | set(map(str, spec["non_functional"]))
              | set(ctx["decisions"]))
     check_checklist(d, spec, known, E, W, stats)
@@ -781,12 +853,23 @@ def cmd_report(a):
     if spec.get("assumptions"):
         L.append("\n## Assumptions (assumed, not confirmed)")
         L += [f"- `{k}` {v}" for k, v in spec["assumptions"].items()]
+    cs = spec.get("constraints")
+    if isinstance(cs, dict) and cs:
+        L.append("\n## Constraints")
+        L += [f"- **{k}**: {v}" for k, v in cs.items()]
+    elif is_str(cs):
+        L.append(f"\n## Constraints\n- {cs}")
     pf = d / "plan.yaml"
     if pf.exists():
         p = yaml.safe_load(pf.read_text(encoding="utf-8")) or {}
         L.append("\n## Technical plan")
         L += [f"- **{k}**: {v}" for k, v in (p.get("stack") or {}).items()]
-        L += [f"- `{k}` {v}" for k, v in (p.get("decisions") or {}).items()]
+        for k, v in (p.get("decisions") or {}).items():
+            if isinstance(v, dict):
+                L.append(f"- `{k}` {v.get('decision')}")
+                L += [f"  - {dk}: {v[dk]}" for dk in DEC_KEYS[1:] if v.get(dk)]
+            else:
+                L.append(f"- `{k}` {v}")
         if isinstance(p.get("contracts"), dict):
             L += [f"- Contract `{k}`: {v}" for k, v in p["contracts"].items()]
     tf = d / "tasks.yaml"

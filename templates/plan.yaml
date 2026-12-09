@@ -1,8 +1,8 @@
 # Technical plan: how the spec will be built. Business rules stay in domains/.
 stack:                      # layer: choice (only what is decided)
   TODO: TODO
-decisions:                  # D01: decision (why / rejected alternative); one line each
-  D01: TODO
+decisions:                  # D01: "decision (why)" string, or dict (spec_version 2):
+  D01: TODO                 #   {decision, because, rejected, accepted_loss, revisit_when}
 data_model:                 # Entity (from domains): ["field: type constraints"]  or  "na: reason"
   TODO: ["id: TODO"]
 contracts:                  # endpoint/event/screen: cited rules  or  "na: reason"
