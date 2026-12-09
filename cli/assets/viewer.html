@@ -49,8 +49,11 @@
 /*__SPEC_JSON__*/
 </script>
 <script type="module">
-import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
-mermaid.initialize({ startOnLoad:false, theme:'dark', securityLevel:'loose' });
+let mermaid = null;
+try {
+  mermaid = (await import('https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs')).default;
+  mermaid.initialize({ startOnLoad:false, theme:'dark', securityLevel:'loose' });
+} catch (e) { /* offline or CDN blocked: diagrams render as code blocks */ }
 const S = window.__SPEC__ || {};
 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;');
 const txt = v => typeof v === 'object' && v !== null
@@ -189,6 +192,7 @@ document.getElementById('q').addEventListener('input', e => {
 });
 for (const el of document.querySelectorAll('.mm')) {
   const i = +el.dataset.mm;
+  if (!mermaid) { el.innerHTML = '<pre class="dim">'+esc(mm[i])+'</pre>'; continue; }
   try {
     const {svg} = await mermaid.render('mm'+i, mm[i]);
     el.innerHTML = svg;
