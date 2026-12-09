@@ -5,46 +5,96 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>vy-spec viewer</title>
 <style>
-  :root { --bg:#0d1117; --panel:#161b22; --border:#30363d; --fg:#e6edf3;
+  :root { --bg:#0d1117; --panel:#161b22; --panel2:#1c2330; --border:#30363d; --fg:#e6edf3;
           --dim:#8b949e; --accent:#58a6ff; --ok:#3fb950; --warn:#d29922; --bad:#f85149; }
   * { box-sizing:border-box; }
-  body { margin:0; display:flex; font:14px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;
+  html { scroll-behavior:smooth; scroll-padding-top:14px; }
+  body { margin:0; display:flex; font:14px/1.55 -apple-system,Segoe UI,Roboto,sans-serif;
          background:var(--bg); color:var(--fg); }
-  nav { width:230px; min-height:100vh; padding:16px; border-right:1px solid var(--border);
-        position:sticky; top:0; align-self:flex-start; }
-  nav h1 { font-size:15px; margin:0 0 12px; }
+  nav { width:240px; min-height:100vh; padding:16px; border-right:1px solid var(--border);
+        position:sticky; top:0; align-self:flex-start; max-height:100vh; overflow-y:auto; }
+  nav h1 { font-size:15px; margin:0 0 12px; color:var(--accent); }
   nav a { display:block; color:var(--dim); text-decoration:none; padding:3px 8px;
           border-radius:6px; font-size:13px; }
   nav a:hover, nav a.on { background:var(--panel); color:var(--fg); }
   nav .grp { margin:14px 0 4px; font-size:11px; text-transform:uppercase; color:var(--dim); }
-  main { flex:1; padding:24px 32px; max-width:1100px; }
-  input.q { width:100%; padding:8px 12px; margin-bottom:18px; background:var(--panel);
-            border:1px solid var(--border); border-radius:8px; color:var(--fg); }
+  main { flex:1; padding:20px 32px 60px; max-width:1200px; min-width:0; }
+  .bar { position:sticky; top:0; z-index:5; background:var(--bg); padding:6px 0 12px; }
+  input.q { width:100%; padding:9px 14px; background:var(--panel); border:1px solid var(--border);
+            border-radius:8px; color:var(--fg); font-size:14px; }
+  input.q:focus { outline:none; border-color:var(--accent); }
   section { margin-bottom:34px; }
   h2 { border-bottom:1px solid var(--border); padding-bottom:6px; font-size:17px; }
   h3 { font-size:14px; color:var(--accent); margin:18px 0 6px; }
   .card { background:var(--panel); border:1px solid var(--border); border-radius:8px;
           padding:12px 14px; margin:8px 0; }
-  .id { font-family:ui-monospace,monospace; color:var(--accent); }
+  .card:hover { border-color:#445060; }
+  .id { font-family:ui-monospace,monospace; }
   .dim { color:var(--dim); }
   .pill { display:inline-block; font-size:11px; padding:1px 8px; border-radius:10px;
-          border:1px solid var(--border); margin-left:8px; }
-  .p1 { color:var(--bad); } .p2 { color:var(--warn); } .p3 { color:var(--dim); }
+          border:1px solid var(--border); margin-left:8px; color:var(--dim); }
+  .p1 { color:var(--bad); border-color:var(--bad); }
+  .p2 { color:var(--warn); border-color:var(--warn); }
+  .p3 { color:var(--dim); }
+  .chip { display:inline-block; font-family:ui-monospace,monospace; font-size:12px;
+          padding:0 7px; margin:1px 2px 1px 0; border-radius:10px; cursor:pointer;
+          background:rgba(88,166,255,.12); color:var(--accent); text-decoration:none;
+          border:1px solid rgba(88,166,255,.3); }
+  .chip:hover { background:rgba(88,166,255,.28); color:#fff; }
+  .chip.plain { background:transparent; border-color:var(--border); color:var(--dim); }
   .done { color:var(--ok); } .doing { color:var(--warn); } .todo { color:var(--dim); }
   ul { margin:4px 0; padding-left:20px; }
-  table { border-collapse:collapse; width:100%; } td,th { text-align:left; padding:4px 10px 4px 0; }
+  table { border-collapse:collapse; width:100%; }
+  td,th { text-align:left; padding:5px 10px 5px 0; vertical-align:top; }
+  th { color:var(--dim); font-weight:600; font-size:12px; text-transform:uppercase; }
   .mm { background:var(--panel); border:1px solid var(--border); border-radius:8px;
-        padding:12px; margin:10px 0; overflow-x:auto; }
+        margin:10px 0; position:relative; overflow:hidden; }
+  .mm .stage { overflow:hidden; max-height:70vh; cursor:grab; padding:14px; }
+  .mm .stage.drag { cursor:grabbing; }
+  .mmi { transform-origin:0 0; width:max-content; }
+  .mmi svg { max-width:none !important; }
+  .mmbar { display:flex; gap:6px; padding:6px 8px; border-bottom:1px solid var(--border);
+           background:var(--panel2); }
+  .mmbar button { background:var(--panel); color:var(--fg); border:1px solid var(--border);
+           border-radius:6px; width:28px; height:24px; cursor:pointer; font-size:14px; line-height:1; }
+  .mmbar button:hover { border-color:var(--accent); color:var(--accent); }
+  .mmbar .src { width:auto; padding:0 8px; font-size:11px; }
+  .mmbar .zl { margin-left:auto; color:var(--dim); font-size:11px; align-self:center; }
   .hidden { display:none; }
-  code { background:var(--panel); padding:1px 5px; border-radius:4px; }
+  code, pre { background:var(--panel); border-radius:4px; }
+  code { padding:1px 5px; }
+  pre { padding:12px; overflow-x:auto; font-size:12px; }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.65); display:none;
+           align-items:flex-start; justify-content:center; z-index:20; padding:6vh 16px; }
+  .modal.open { display:flex; }
+  .mbox { background:var(--panel); border:1px solid var(--border); border-radius:10px;
+          width:min(720px,100%); max-height:82vh; overflow-y:auto; padding:18px 20px;
+          box-shadow:0 12px 40px rgba(0,0,0,.5); }
+  .mhead { display:flex; align-items:baseline; gap:10px; border-bottom:1px solid var(--border);
+           padding-bottom:8px; margin-bottom:10px; }
+  .mhead .t { font-family:ui-monospace,monospace; font-size:16px; color:var(--accent); }
+  .mhead .k { font-size:11px; text-transform:uppercase; color:var(--dim); }
+  .mclose { margin-left:auto; background:none; border:none; color:var(--dim); font-size:22px;
+            cursor:pointer; line-height:1; }
+  .mclose:hover { color:var(--fg); }
+  .backref { margin-top:14px; border-top:1px dashed var(--border); padding-top:8px; font-size:12px; }
+  .goto { float:right; font-size:12px; }
+  .fields th, .fields td { border-bottom:1px solid var(--border); }
+  @media (max-width:760px) { nav{display:none} main{padding:14px} }
 </style>
 </head>
 <body>
 <nav id="nav"><h1>vy-spec</h1><div id="links"></div></nav>
 <main>
-  <input class="q" id="q" placeholder="filter by ID or text (ORD-R01, kafka, D01...)">
+  <div class="bar"><input class="q" id="q" placeholder="filter by ID or text — press / to focus (ACT-R01, kafka, D01...)"></div>
   <div id="app"></div>
 </main>
+<div id="modal" class="modal"><div class="mbox">
+  <div class="mhead"><span class="t" id="mtitle"></span><span class="k" id="mkind"></span>
+    <a class="goto" id="mgoto" href="#">go to section ↗</a><button class="mclose" id="mclose">×</button></div>
+  <div id="mbody"></div>
+  <div class="backref" id="mback"></div>
+</div></div>
 <script>
 /*__SPEC_JSON__*/
 </script>
@@ -54,14 +104,126 @@ try {
   mermaid = (await import('https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs')).default;
   mermaid.initialize({ startOnLoad:false, theme:'dark', securityLevel:'loose' });
 } catch (e) { /* offline or CDN blocked: diagrams render as code blocks */ }
+
 const S = window.__SPEC__ || {};
-const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
 const txt = v => typeof v === 'object' && v !== null
   ? Object.entries(v).map(([k,x]) => `${k}: ${x}`).join('; ') : esc(v);
 const items = v => Array.isArray(v) ? v.map(txt).join('; ') : txt(v);
+
+// ---------- global index (for chips + modal) ----------
+const idx = {};   // id -> {kind, section, title, html}
+function reg(id, kind, section, title, html) { if (id) idx[id] = {kind, section, title, html}; }
+
+// ---------- helpers that depend on idx ----------
+const chip = (id, label) => idx[id]
+  ? `<a href="#${idx[id].section}" class="chip" data-ref="${esc(id)}">${esc(label ?? id)}</a>`
+  : esc(label ?? id);
+const chipList = arr => (arr||[]).map(x => chip(x)).join(' ');
+const IDRE = /\b([A-Z][A-Z0-9]{1,5}-(?:R|UC)\d+|(?:NF|A|D|T)\d+)\b/g;
+const linkify = s => esc(s).replace(IDRE, m => idx[m] ? chip(m) : m);
+
+// ---------- build index ----------
+const domainOf = id => (S.domains||[]).find(d => id.startsWith((S.prefixes||{})[d]+'-')) || '';
+const secOf = id => { const d = domainOf(id); return d ? 'dom-'+d : (/^D\d/.test(id) ? 'plan' : /^T\d/.test(id) ? 'tasks' : 'overview'); };
+
+for (const d of S.domains||[]) {
+  const nR = Object.keys(S.rules||{}).filter(r=>r.startsWith((S.prefixes||{})[d]+'-')).length;
+  const nE = (S.entities||[]).filter(e=>e.domain===d).length;
+  const nU = Object.keys(S.use_cases||{}).filter(u=>u.startsWith((S.prefixes||{})[d]+'-')).length;
+  reg(d,'domain','dom-'+d,'domain: '+d,
+      `<p class="dim">${nE} entities · ${nR} rules · ${nU} stories</p>`);
+}
+for (const [id,t] of Object.entries(S.rules||{}))
+  reg(id,'rule',secOf(id),id,`<p>${linkify(t)}</p>`);
+for (const [id,v] of Object.entries(S.use_cases||{})) {
+  if (!v || typeof v !== 'object') continue;
+  reg(id,'story',secOf(id),id,`
+    <p>${linkify(v.story||'')} <span class="pill ${String(v.priority||'').toLowerCase()}">${esc(v.priority||'')}</span></p>
+    ${(v.acceptance||[]).length?'<h3>Acceptance</h3><ul>'+v.acceptance.map(a=>`<li>${linkify(a)}</li>`).join('')+'</ul>':''}
+    ${(v.rules||[]).length?'<h3>Rules</h3><p>'+chipList(v.rules)+'</p>':''}`);
+}
+for (const [id,t] of Object.entries(S.non_functional||{}))
+  reg(id,'non-functional','overview',id,`<p>${linkify(t)}</p>`);
+for (const [id,t] of Object.entries(S.assumptions||{}))
+  reg(id,'assumption','overview',id,`<p>${linkify(t)}</p>`);
+for (const [id,v] of Object.entries(S.decisions||{})) {
+  const body = typeof v === 'object' && v !== null
+    ? `<p>${linkify(v.decision||'')}</p>` +
+      ['because','rejected','accepted_loss','revisit_when'].filter(f=>v[f])
+        .map(f=>`<h3>${f}</h3><p class="dim">${linkify(v[f])}</p>`).join('')
+    : `<p>${linkify(v)}</p>`;
+  reg(id,'decision','plan',id,body);
+}
+for (const t of S.tasks||[])
+  reg(t.id,'task','tasks',t.id,`
+    <p><b>${esc(t.title||'')}</b> <span class="pill">${esc(t.status||'')}</span></p>
+    ${t.story?`<p>story: ${chip(t.story)}</p>`:''}
+    ${(t.rules||[]).length?`<p>rules: ${chipList(t.rules)}</p>`:''}
+    ${(t.depends_on||[]).length?`<p>depends on: ${chipList(t.depends_on)}</p>`:''}`);
+for (const e of S.entities||[]) {
+  reg(e.name,'entity','dom-'+e.domain,e.name,`
+    <p class="dim">domain: ${chip(e.domain)}</p>
+    ${(e.fields||[]).length?'<table class="fields"><tr><th>field</th><th>type</th></tr>'+
+      e.fields.map(f=>{const [n,t]=f.split(/:(.+)/);return `<tr><td class="id">${esc(n)}</td><td>${linkify(t||'')}</td>`}).join('')+'</table>':''}
+    ${(e.relations||[]).length?'<h3>Relations</h3>'+e.relations.map(r=>
+      `<p>${r.kind||''} → ${chip(r.to)} ${r.via?`<span class="dim">via ${esc(r.via)}</span>`:''}</p>`).join(''):''}`);
+}
+for (const c of S.contracts||[])
+  reg(c.name,'contract','plan',c.name,`
+    <p><span class="pill">${esc(c.kind||'http')}</span>
+       ${c.producer?chip(c.producer):''} → ${(c.consumers||[]).map(x=>chip(x)).join(' ')}</p>
+    ${(c.rules||[]).length?`<p>rules: ${chipList(c.rules)}</p>`:''}
+    ${c.idempotency?`<p class="dim">idempotency: ${linkify(c.idempotency)}</p>`:''}
+    ${c.on_failure?`<p class="dim">on_failure: ${linkify(c.on_failure)}</p>`:''}`);
+
+// ---------- backlinks ----------
+function backlinks(id) {
+  const out = new Set();
+  for (const [k,v] of Object.entries(S.use_cases||{}))
+    if (v && typeof v==='object' && (v.rules||[]).includes(id)) out.add(k);
+  for (const t of S.tasks||[])
+    if ((t.rules||[]).includes(id) || t.story===id || (t.depends_on||[]).includes(id)) out.add(t.id);
+  for (const c of S.contracts||[])
+    if ((c.rules||[]).includes(id) || c.producer===id || (c.consumers||[]).includes(id)) out.add(c.name);
+  for (const e of S.entities||[])
+    for (const r of e.relations||[]) if (r.to===id) out.add(e.name);
+  for (const [k,v] of Object.entries(S.decisions||{}))
+    if (typeof v==='object' && v && Object.values(v).some(x=>String(x).includes(id))) out.add(k);
+  return [...out].filter(x=>x!==id && idx[x]);
+}
+
+// ---------- modal ----------
+const modal = document.getElementById('modal');
+function openModal(id) {
+  const e = idx[id]; if (!e) return;
+  document.getElementById('mtitle').textContent = e.title;
+  document.getElementById('mkind').textContent  = e.kind;
+  document.getElementById('mgoto').href         = '#'+e.section;
+  document.getElementById('mbody').innerHTML    = e.html;
+  const back = backlinks(id);
+  document.getElementById('mback').innerHTML    = back.length
+    ? '<span class="dim">referenced by:</span> ' + back.map(x=>chip(x)).join(' ') : '';
+  modal.classList.add('open');
+}
+function closeModal(){ modal.classList.remove('open'); }
+document.getElementById('mclose').onclick = closeModal;
+modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+document.getElementById('mgoto').onclick = () => closeModal();
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeModal();
+  if (e.key === '/' && document.activeElement !== document.getElementById('q')) {
+    e.preventDefault(); document.getElementById('q').focus();
+  }
+});
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[data-ref]');
+  if (a) { e.preventDefault(); openModal(a.dataset.ref); }
+});
+
 const kv = (m,label) => m && Object.keys(m).length
   ? `<h3>${label}</h3><ul>` + Object.entries(m).map(([k,v]) =>
-      `<li><span class="id">${esc(k)}</span> ${txt(v)}</li>`).join('') + '</ul>' : '';
+      `<li>${chip(k)} ${linkify(typeof v==='object'&&v!==null?Object.entries(v).map(([a,b])=>`${a}: ${b}`).join('; '):String(v))}</li>`).join('') + '</ul>' : '';
 
 // ---------- mermaid sources ----------
 const REL = {'one-to-one':'||--||','one-to-many':'||--o{','many-to-one':'}o--||','many-to-many':'}o--o{'};
@@ -112,13 +274,23 @@ const mm = [];
 function diagram(title, code) {
   if (!code) return '';
   mm.push(code);
-  return `<h3>${title}</h3><div class="mm" data-mm="${mm.length-1}"></div>`;
+  return `<h3>${title}</h3><div class="mm" data-mm="${mm.length-1}">
+    <div class="mmbar">
+      <button data-z="out" title="zoom out">−</button>
+      <button data-z="in"  title="zoom in">+</button>
+      <button data-z="reset" title="reset">⟲</button>
+      <button data-z="src" class="src" title="show source">&lt;/&gt;</button>
+      <span class="zl">100%</span>
+    </div>
+    <div class="stage"><div class="mmi"></div></div>
+    <pre class="hidden"></pre>
+  </div>`;
 }
 
 // ---------- sections ----------
 const secs = [];
 secs.push(['overview','Overview', `
-  <div class="card"><b>${esc(S.vision)}</b>
+  <div class="card"><b>${linkify(S.vision)}</b>
     <span class="pill">size ${esc(S.size)}</span><span class="pill">spec v${S.spec_version}</span></div>
   ${kv(S.users,'Users')}
   <h3>Scope</h3><p class="dim">${items(S.scope)}</p>
@@ -134,14 +306,15 @@ for (const dn of S.domains||[]) {
   const ucs = Object.entries(S.use_cases||{}).filter(([k]) => k.startsWith(pref));
   const st = (S.states||[]).filter(s => s.domain===dn);
   const body = `
-    ${ents.map(e => `<div class="card"><b>${e.name}</b><ul>${e.fields.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>
-      ${e.relations.map(r=>`<div class="dim">${e.name} → ${r.to} <span class="pill">${r.kind}</span>${r.via?' via '+r.via:''}</div>`).join('')}</div>`).join('')}
-    <h3>Rules</h3><ul>${rules.map(([r,t])=>`<li data-id="${r}"><span class="id">${r}</span> ${esc(t)}</li>`).join('')}</ul>
+    ${ents.map(e => `<div class="card" data-id="${e.name}"><b>${chip(e.name)}</b>
+      ${(e.fields||[]).length?`<table class="fields"><tr><th>field</th><th>type</th></tr>${e.fields.map(f=>{const [n,t]=f.split(/:(.+)/);return `<tr><td class="id">${esc(n)}</td><td>${linkify(t||'')}</td>`}).join('')}</table>`:''}
+      ${(e.relations||[]).map(r=>`<div class="dim">→ ${chip(r.to)} <span class="pill">${r.kind}</span>${r.via?' via '+esc(r.via):''}</div>`).join('')}</div>`).join('')}
+    <h3>Rules</h3><ul>${rules.map(([r,t])=>`<li data-id="${r}">${chip(r)} ${linkify(t)}</li>`).join('')}</ul>
     <h3>Stories</h3>${ucs.map(([k,v]) => v&&typeof v==='object' ? `<div class="card" data-id="${k}">
-      <span class="id">${k}</span> <span class="pill ${String(v.priority||'').toLowerCase()}">${esc(v.priority)}</span> ${esc(v.story)}
-      <ul>${(v.acceptance||[]).map(a=>`<li class="dim">${esc(a)}</li>`).join('')}</ul>
-      <div class="dim">rules: ${(v.rules||[]).join(', ')}</div></div>`:'').join('')}
-    ${st.map(s=>`<div class="dim">states ${s.entity}: ${s.edges.map(([a,b])=>`${a} → ${b}`).join(', ')}</div>`).join('')}`;
+      ${chip(k)} <span class="pill ${String(v.priority||'').toLowerCase()}">${esc(v.priority)}</span> ${linkify(v.story)}
+      ${(v.acceptance||[]).length?`<ul>${v.acceptance.map(a=>`<li class="dim">${linkify(a)}</li>`).join('')}</ul>`:''}
+      ${(v.rules||[]).length?`<div>rules: ${chipList(v.rules)}</div>`:''}</div>`:'').join('')}
+    ${st.map(s=>`<div class="dim">states ${chip(s.entity)}: ${s.edges.map(([a,b])=>`${a} → ${b}`).join(', ')}</div>`).join('')}`;
   secs.push(['dom-'+dn, 'domain: '+dn, body]);
 }
 
@@ -149,20 +322,20 @@ secs.push(['plan','Plan', `
   ${S.stack?'<h3>Stack</h3><table>'+Object.entries(S.stack).map(([k,v])=>`<tr><td class="dim">${esc(k)}</td><td>${txt(v)}</td></tr>`).join('')+'</table>':''}
   ${S.external?.length?'<h3>External</h3><p>'+S.external.map(esc).join(', ')+'</p>':''}
   <h3>Decisions</h3>${Object.entries(S.decisions||{}).map(([k,v]) => typeof v==='object'&&v!==null
-    ? `<div class="card" data-id="${k}"><span class="id">${k}</span> ${esc(v.decision||'')}
-       ${['because','rejected','accepted_loss','revisit_when'].filter(f=>v[f]).map(f=>`<div class="dim">${f}: ${esc(v[f])}</div>`).join('')}</div>`
-    : `<div class="card" data-id="${k}"><span class="id">${k}</span> ${esc(v)}</div>`).join('')}
-  <h3>Contracts</h3>${(S.contracts||[]).map(c => `<div class="card">
+    ? `<div class="card" data-id="${k}">${chip(k)} ${linkify(v.decision||'')}
+       ${['because','rejected','accepted_loss','revisit_when'].filter(f=>v[f]).map(f=>`<div class="dim">${f}: ${linkify(v[f])}</div>`).join('')}</div>`
+    : `<div class="card" data-id="${k}">${chip(k)} ${linkify(v)}</div>`).join('')}
+  <h3>Contracts</h3>${(S.contracts||[]).map(c => `<div class="card" data-id="${esc(c.name)}">
     <span class="id">${esc(c.name)}</span> <span class="pill">${esc(c.kind)}</span>
-    ${c.producer?`${esc(c.producer)} → ${(c.consumers||[]).map(esc).join(', ')}`:''}
-    ${c.rules?.length?`<div class="dim">rules: ${c.rules.join(', ')}</div>`:''}
-    ${c.idempotency?`<div class="dim">idempotency: ${esc(c.idempotency)}</div>`:''}
-    ${c.on_failure?`<div class="dim">on_failure: ${esc(c.on_failure)}</div>`:''}</div>`).join('')}`]);
+    ${c.producer?`${chip(c.producer)} → ${(c.consumers||[]).map(x=>chip(x)).join(' ')}`:''}
+    ${c.rules?.length?`<div>rules: ${chipList(c.rules)}</div>`:''}
+    ${c.idempotency?`<div class="dim">idempotency: ${linkify(c.idempotency)}</div>`:''}
+    ${c.on_failure?`<div class="dim">on_failure: ${linkify(c.on_failure)}</div>`:''}</div>`).join('')}`]);
 
 secs.push(['tasks','Tasks', `<table><tr><th></th><th>id</th><th>title</th><th>story</th><th>rules</th><th>deps</th></tr>
-  ${(S.tasks||[]).map(t=>`<tr data-id="${t.id}"><td class="${t.status}">${t.status}</td><td class="id">${t.id}</td>
-    <td>${esc(t.title)}</td><td class="dim">${esc(t.story||'')}</td>
-    <td class="dim">${(t.rules||[]).join(', ')}</td><td class="dim">${(t.depends_on||[]).join(', ')}</td></tr>`).join('')}
+  ${(S.tasks||[]).map(t=>`<tr data-id="${t.id}"><td class="${t.status}">${t.status}</td><td>${chip(t.id)}</td>
+    <td>${linkify(t.title)}</td><td>${t.story?chip(t.story):''}</td>
+    <td>${chipList(t.rules)}</td><td>${chipList(t.depends_on)}</td></tr>`).join('')}
   </table>`]);
 
 secs.push(['diagrams','Diagrams',
@@ -174,29 +347,73 @@ secs.push(['diagrams','Diagrams',
 if (S.checklist && Object.keys(S.checklist).length) {
   secs.push(['checklist','Checklist', `<table>${Object.entries(S.checklist).map(([k,v]) => {
     const cls = String(v).startsWith('yes') ? 'done' : String(v).startsWith('na:') ? 'dim' : 'p2';
-    return `<tr><td class="id">${esc(k)}</td><td class="${cls}">${esc(v)}</td></tr>`;}).join('')}</table>`]);
+    return `<tr><td class="id">${esc(k)}</td><td class="${cls}">${linkify(v)}</td></tr>`;}).join('')}</table>`]);
 }
 
 // ---------- render ----------
 const app = document.getElementById('app'), links = document.getElementById('links');
+const groups = { 'dom-':'Domains' };
+let lastGrp = '';
 for (const [id,title,body] of secs) {
+  const g = id.startsWith('dom-') ? 'Domains' : '';
+  if (g && lastGrp !== g) links.insertAdjacentHTML('beforeend', `<div class="grp">${g}</div>`);
+  lastGrp = g || lastGrp;
   links.insertAdjacentHTML('beforeend', `<a href="#${id}">${esc(title)}</a>`);
   app.insertAdjacentHTML('beforeend', `<section id="${id}"><h2>${esc(title)}</h2>${body}</section>`);
 }
-document.getElementById('q').addEventListener('input', e => {
-  const q = e.target.value.toLowerCase();
-  document.querySelectorAll('[data-id], li, .card').forEach(el => {
-    if (!q) { el.classList.remove('hidden'); return; }
-    el.classList.toggle('hidden', !el.textContent.toLowerCase().includes(q));
+
+// search: hide non-matching items, then sections left empty
+const q = document.getElementById('q');
+q.addEventListener('input', () => {
+  const needle = q.value.toLowerCase();
+  document.querySelectorAll('[data-id], li, .card, tr').forEach(el => {
+    el.classList.toggle('hidden', !!needle && !el.textContent.toLowerCase().includes(needle));
+  });
+  document.querySelectorAll('main section').forEach(sec => {
+    if (!needle || sec.querySelector('h2').textContent.toLowerCase().includes(needle)) {
+      sec.classList.remove('hidden'); return;
+    }
+    const any = [...sec.querySelectorAll('li, .card, tr, [data-id]')].some(el => !el.classList.contains('hidden'));
+    sec.classList.toggle('hidden', !any);
   });
 });
+
+// ---------- diagrams: render + pan/zoom ----------
 for (const el of document.querySelectorAll('.mm')) {
   const i = +el.dataset.mm;
-  if (!mermaid) { el.innerHTML = '<pre class="dim">'+esc(mm[i])+'</pre>'; continue; }
-  try {
-    const {svg} = await mermaid.render('mm'+i, mm[i]);
-    el.innerHTML = svg;
-  } catch(e) { el.innerHTML = '<pre class="dim">'+esc(mm[i])+'</pre>'; }
+  const inner = el.querySelector('.mmi');
+  const pre = el.querySelector('pre');
+  pre.textContent = mm[i];
+  if (mermaid) {
+    try {
+      const {svg} = await mermaid.render('mm'+i, mm[i]);
+      inner.innerHTML = svg;
+    } catch(e) { inner.innerHTML = ''; pre.classList.remove('hidden'); }
+  } else { pre.classList.remove('hidden'); }
+
+  let s = 1, x = 0, y = 0;
+  const stage = el.querySelector('.stage');
+  const label = el.querySelector('.zl');
+  const apply = () => { inner.style.transform = `translate(${x}px,${y}px) scale(${s})`;
+                      label.textContent = Math.round(s*100)+'%'; };
+  el.querySelector('.mmbar').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const z = b.dataset.z;
+    if (z === 'in') s = Math.min(s*1.25, 8);
+    if (z === 'out') s = Math.max(s/1.25, 0.1);
+    if (z === 'reset') { s = 1; x = 0; y = 0; }
+    if (z === 'src') { pre.classList.toggle('hidden'); return; }
+    apply();
+  });
+  stage.addEventListener('wheel', e => {
+    e.preventDefault();
+    s = Math.min(Math.max(s * (e.deltaY < 0 ? 1.12 : 0.9), 0.1), 8);
+    apply();
+  }, {passive:false});
+  let drag = null;
+  stage.addEventListener('pointerdown', e => { drag = [e.clientX-x, e.clientY-y]; stage.classList.add('drag'); stage.setPointerCapture(e.pointerId); });
+  stage.addEventListener('pointermove', e => { if (drag) { x = e.clientX-drag[0]; y = e.clientY-drag[1]; apply(); } });
+  stage.addEventListener('pointerup',   () => { drag = null; stage.classList.remove('drag'); });
 }
 </script>
 </body>
