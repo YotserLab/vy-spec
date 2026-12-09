@@ -80,6 +80,25 @@
   .backref { margin-top:14px; border-top:1px dashed var(--border); padding-top:8px; font-size:12px; }
   .goto { float:right; font-size:12px; }
   .fields th, .fields td { border-bottom:1px solid var(--border); }
+  .gwrap { position:relative; background:var(--panel); border:1px solid var(--border);
+           border-radius:8px; overflow:hidden; }
+  #gcanvas { display:block; width:100%; height:560px; cursor:grab; touch-action:none; }
+  #gcanvas.drag { cursor:grabbing; }
+  .gtools { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:8px 10px;
+            border-bottom:1px solid var(--border); background:var(--panel2); }
+  .gtools .gchip { font-family:ui-monospace,monospace; font-size:11px; padding:1px 9px;
+           border-radius:10px; cursor:pointer; border:1px solid var(--border);
+           color:var(--dim); background:var(--panel); user-select:none; }
+  .gtools .gchip b { font-weight:normal; }
+  .gtools .gchip.off { opacity:.35; text-decoration:line-through; }
+  .gtools .gbtn { margin-left:auto; background:var(--panel); color:var(--fg);
+           border:1px solid var(--border); border-radius:6px; padding:2px 10px;
+           cursor:pointer; font-size:12px; }
+  .gtools .gbtn:hover { border-color:var(--accent); color:var(--accent); }
+  .gtip { position:absolute; pointer-events:none; display:none; background:var(--panel2);
+          border:1px solid var(--border); border-radius:6px; padding:3px 9px;
+          font:12px ui-monospace,monospace; color:var(--fg); z-index:6; }
+  .ghelp { position:absolute; right:10px; bottom:8px; font-size:11px; opacity:.7; }
   @media (max-width:760px) { nav{display:none} main{padding:14px} }
 </style>
 </head>
@@ -338,6 +357,13 @@ secs.push(['tasks','Tasks', `<table><tr><th></th><th>id</th><th>title</th><th>st
     <td>${chipList(t.rules)}</td><td>${chipList(t.depends_on)}</td></tr>`).join('')}
   </table>`]);
 
+secs.push(['graph','Graph', `<div class="gwrap">
+  <div class="gtools" id="gtools"></div>
+  <canvas id="gcanvas"></canvas>
+  <div class="gtip" id="gtip"></div>
+  <div class="ghelp dim">scroll to zoom · drag to pan · drag a node to move it · click a node for details</div>
+</div>`]);
+
 secs.push(['diagrams','Diagrams',
   diagram('Data model (DER)', erDiagram()) +
   diagram('Contracts', contractDiagram()) +
@@ -415,6 +441,211 @@ for (const el of document.querySelectorAll('.mm')) {
   stage.addEventListener('pointermove', e => { if (drag) { x = e.clientX-drag[0]; y = e.clientY-drag[1]; apply(); } });
   stage.addEventListener('pointerup',   () => { drag = null; stage.classList.remove('drag'); });
 }
+
+// ---------- spatial graph (Obsidian-style) ----------
+(function initGraph(){
+  const cv = document.getElementById('gcanvas');
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  const tip = document.getElementById('gtip');
+  const KCOLOR = {domain:'#58a6ff', entity:'#bc8cff', rule:'#3fb950', story:'#d29922',
+                  task:'#39c5cf', decision:'#f778ba', contract:'#8b949e', external:'#6e7681',
+                  nf:'#7ee787', assumption:'#6e7681'};
+  const KRAD = {domain:10, entity:6.5, rule:4, story:5.5, task:5.5, decision:6,
+                contract:5, external:5, nf:5, assumption:4};
+  const ECOLOR = {member:'#30363d', rel:'#8957e5', cites:'#484f58', flow:'#1f6feb', dep:'#39c5cf'};
+
+  const N = new Map(), E = [], adj = new Map();
+  const add = (id,kind) => {
+    if (!N.has(id)) N.set(id, {id, kind, x:(Math.random()-.5)*500, y:(Math.random()-.5)*350, vx:0, vy:0});
+    return N.get(id);
+  };
+  const link = (a,b,kind) => {
+    const A=N.get(a), B=N.get(b);
+    if (!A || !B || A===B) return;
+    E.push({a:A, b:B, kind});
+    if (!adj.has(A)) adj.set(A,new Set()); adj.get(A).add(B);
+    if (!adj.has(B)) adj.set(B,new Set()); adj.get(B).add(A);
+  };
+
+  // nodes
+  for (const d of S.domains||[]) add(d,'domain');
+  for (const e of S.entities||[]) add(e.name,'entity');
+  for (const id of Object.keys(S.rules||{})) add(id,'rule');
+  for (const [id,v] of Object.entries(S.use_cases||{})) if (v && typeof v==='object') add(id,'story');
+  for (const t of S.tasks||[]) add(t.id,'task');
+  for (const id of Object.keys(S.decisions||{})) add(id,'decision');
+  for (const id of Object.keys(S.non_functional||{})) add(id,'nf');
+  for (const c of S.contracts||[]) if (c.producer || c.consumers?.length) add(c.name,'contract');
+  const nodeOrExternal = id => N.get(id) || add(id,'external');
+
+  // edges
+  for (const e of S.entities||[]) {
+    link(e.domain, e.name, 'member');
+    for (const r of e.relations||[]) link(e.name, r.to, 'rel');
+  }
+  for (const [id,t] of Object.entries(S.rules||{})) {
+    link(domainOf(id), id, 'member');
+    for (const m of String(t).matchAll(IDRE)) link(id, m[0], 'cites');
+  }
+  for (const [id,v] of Object.entries(S.use_cases||{})) {
+    if (!v || typeof v!=='object') continue;
+    link(domainOf(id), id, 'member');
+    for (const r of v.rules||[]) link(id, r, 'cites');
+  }
+  for (const t of S.tasks||[]) {
+    if (t.story) link(t.id, t.story, 'cites');
+    for (const r of t.rules||[]) link(t.id, r, 'cites');
+    for (const d of t.depends_on||[]) link(t.id, d, 'dep');
+  }
+  for (const [id,v] of Object.entries(S.decisions||{})) {
+    const txt = typeof v==='object' && v ? Object.values(v).join(' ') : String(v);
+    for (const m of txt.matchAll(IDRE)) link(id, m[0], 'cites');
+  }
+  for (const c of S.contracts||[]) {
+    if (c.producer) link(nodeOrExternal(c.producer).id, c.name, 'flow');
+    for (const k of c.consumers||[]) link(c.name, nodeOrExternal(k).id, 'flow');
+  }
+
+  const hidden = new Set();
+  const vis = () => [...N.values()].filter(n => !hidden.has(n.kind));
+
+  // legend
+  const tools = document.getElementById('gtools');
+  const counts = {};
+  for (const n of N.values()) counts[n.kind] = (counts[n.kind]||0)+1;
+  for (const [k,c] of Object.entries(counts)) {
+    tools.insertAdjacentHTML('beforeend',
+      `<span class="gchip" data-k="${k}" style="color:${KCOLOR[k]}">● ${k} <b>${c}</b></span>`);
+  }
+  tools.insertAdjacentHTML('beforeend', '<button class="gbtn" id="greheat" title="re-layout">↻ layout</button>');
+  tools.addEventListener('click', e => {
+    const g = e.target.closest('.gchip'); 
+    if (g) { const k=g.dataset.k; hidden.has(k)?hidden.delete(k):hidden.add(k); g.classList.toggle('off'); reheat(); return; }
+    if (e.target.id === 'greheat') { for (const n of N.values()) { n.x=(Math.random()-.5)*500; n.y=(Math.random()-.5)*350; } reheat(1); }
+  });
+
+  // sizing (DPR aware)
+  let W=0, H=0;
+  function resize() {
+    const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio||1;
+    W = r.width; H = 560;
+    cv.width = W*dpr; cv.height = H*dpr;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  resize();
+  addEventListener('resize', resize);
+
+  // view transform + camera
+  let vs = 1, vx = 0, vy = 0;
+  const toWorld = (px,py) => [(px-vx)/vs, (py-vy)/vs];
+  function center(){ vx = W/2; vy = H/2; }
+
+  // physics
+  let alpha = 1, hover = null, running = true;
+  function reheat(a=0.4){ alpha = Math.max(alpha, a); }
+  function step() {
+    const nodes = vis();
+    for (let i=0;i<nodes.length;i++) for (let j=i+1;j<nodes.length;j++) {
+      const a=nodes[i], b=nodes[j];
+      let dx=a.x-b.x, dy=a.y-b.y, d2=dx*dx+dy*dy || 1;
+      const f = Math.min(900/d2, 4) * alpha;
+      dx/=Math.sqrt(d2); dy/=Math.sqrt(d2);
+      a.vx+=dx*f; a.vy+=dy*f; b.vx-=dx*f; b.vy-=dy*f;
+    }
+    for (const e of E) {
+      if (hidden.has(e.a.kind)||hidden.has(e.b.kind)) continue;
+      const dx=e.b.x-e.a.x, dy=e.b.y-e.a.y, d=Math.hypot(dx,dy)||1;
+      const f = (d-60)*0.015*alpha;
+      e.a.vx+=dx/d*f; e.a.vy+=dy/d*f; e.b.vx-=dx/d*f; e.b.vy-=dy/d*f;
+    }
+    for (const n of nodes) {
+      if (n!==dragN) { n.vx -= n.x*0.004*alpha; n.vy -= n.y*0.004*alpha; }
+      n.vx*=0.85; n.vy*=0.85; n.x+=n.vx; n.y+=n.vy;
+    }
+    alpha *= 0.995;
+  }
+
+  function draw() {
+    ctx.clearRect(0,0,W,H);
+    ctx.save(); ctx.translate(vx,vy); ctx.scale(vs,vs);
+    const hovSet = hover ? new Set([hover, ...(adj.get(hover)||[])]) : null;
+    for (const e of E) {
+      if (hidden.has(e.a.kind)||hidden.has(e.b.kind)) continue;
+      ctx.strokeStyle = ECOLOR[e.kind]||'#30363d';
+      ctx.globalAlpha = hovSet ? (hovSet.has(e.a)&&hovSet.has(e.b) ? .9 : .06) : .55;
+      ctx.setLineDash(e.kind==='cites' ? [3,3] : []);
+      ctx.beginPath(); ctx.moveTo(e.a.x,e.a.y); ctx.lineTo(e.b.x,e.b.y); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'center'; ctx.font = '10px ui-monospace,monospace';
+    for (const n of N.values()) {
+      if (hidden.has(n.kind)) continue;
+      const r = KRAD[n.kind]||5;
+      ctx.globalAlpha = hovSet ? (hovSet.has(n) ? 1 : .15) : 1;
+      ctx.beginPath(); ctx.arc(n.x,n.y,r,0,7);
+      ctx.fillStyle = KCOLOR[n.kind]; ctx.fill();
+      if (n===hover||n.kind==='domain'||vs>1.6) {
+        ctx.fillStyle = '#e6edf3';
+        ctx.fillText(n.id, n.x, n.y - r - 4);
+      }
+      if (n===hover) { ctx.beginPath(); ctx.arc(n.x,n.y,r+3,0,7); ctx.strokeStyle='#fff'; ctx.stroke(); }
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  let dragN = null, panning = null, moved = 0;
+  function nodeAt(wx,wy) {
+    let best=null, bd=1e9;
+    for (const n of N.values()) {
+      if (hidden.has(n.kind)) continue;
+      const d = Math.hypot(n.x-wx, n.y-wy);
+      if (d < Math.max((KRAD[n.kind]||5)+4, 10/vs) && d < bd) { bd=d; best=n; }
+    }
+    return best;
+  }
+
+  cv.addEventListener('pointerdown', e => {
+    const [wx,wy] = toWorld(e.offsetX, e.offsetY);
+    dragN = nodeAt(wx,wy); moved = 0;
+    if (!dragN) panning = [e.offsetX-vx, e.offsetY-vy];
+    cv.classList.add('drag'); cv.setPointerCapture(e.pointerId);
+    if (dragN) reheat(0.1);
+  });
+  cv.addEventListener('pointermove', e => {
+    const [wx,wy] = toWorld(e.offsetX, e.offsetY);
+    if (dragN) { dragN.x = wx; dragN.y = wy; dragN.vx = dragN.vy = 0; moved++; }
+    else if (panning) { vx = e.offsetX-panning[0]; vy = e.offsetY-panning[1]; moved++; }
+    else {
+      const n = nodeAt(wx,wy);
+      if (n !== hover) { hover = n; }
+      if (n) { tip.style.display='block'; tip.style.left=(e.offsetX+12)+'px'; tip.style.top=(e.offsetY+10)+'px';
+               tip.textContent = n.id+' · '+n.kind; cv.style.cursor='pointer'; }
+      else { tip.style.display='none'; cv.style.cursor='grab'; }
+    }
+  });
+  cv.addEventListener('pointerup', () => {
+    cv.classList.remove('drag');
+    if (dragN && moved < 3) openModal(dragN.id);
+    dragN = null; panning = null;
+  });
+  cv.addEventListener('wheel', e => {
+    e.preventDefault();
+    const [wx,wy] = toWorld(e.offsetX, e.offsetY);
+    vs = Math.min(Math.max(vs*(e.deltaY<0?1.12:0.9), .2), 6);
+    vx = e.offsetX - wx*vs; vy = e.offsetY - wy*vs;
+  }, {passive:false});
+  cv.addEventListener('pointerleave', () => { hover=null; tip.style.display='none'; });
+
+  // settle fast, then keep a slow live sim while visible
+  for (let i=0;i<260;i++) step();
+  center();
+  function frame(){ if (running) { step(); draw(); } requestAnimationFrame(frame); }
+  new IntersectionObserver(es => { running = es[0].isIntersecting; }).observe(cv);
+  frame();
+})();
 </script>
 </body>
 </html>

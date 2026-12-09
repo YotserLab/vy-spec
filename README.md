@@ -26,8 +26,9 @@ The agent writes **short, verifiable YAML** (domains, rules with IDs, prioritize
 | `/vy-spec` or `/vy-spec status` | Shows where the project is in the flow and the next command |
 
 ## CLI viewer (Go)
-A standalone binary renders a `spec/` folder as an interactive page (search, ID links,
-DER/contracts/states/task diagrams generated from the YAML data):
+A standalone binary renders a `spec/` folder as an interactive page (search, linked ID
+chips opening a detail modal, an Obsidian-style force graph, DER/contracts/states/task
+diagrams generated from the YAML data):
 ```sh
 cd cli && go build -o vyspec .
 ./vyspec view  <path>/spec              # writes <path>/spec/viewer.html (single file, file://)
