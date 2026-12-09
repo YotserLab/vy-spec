@@ -103,6 +103,19 @@
           border:1px solid var(--border); border-radius:6px; padding:3px 9px;
           font:12px ui-monospace,monospace; color:var(--fg); z-index:6; }
   .ghelp { position:absolute; right:10px; bottom:8px; font-size:11px; opacity:.7; }
+  .x6er .stage { padding:0; cursor:default; }
+  .x6c { height:520px; }
+  .mm:fullscreen .x6c { height:100%; }
+  .ern { background:var(--panel2); border:1px solid var(--border); border-radius:8px;
+         overflow:hidden; font-size:12px; box-shadow:0 4px 14px rgba(0,0,0,.35); }
+  .ernh { background:rgba(88,166,255,.15); color:var(--accent); font-weight:600;
+          padding:6px 10px; display:flex; justify-content:space-between; gap:8px;
+          font-family:ui-monospace,monospace; }
+  .ernh .ernd { color:var(--dim); font-weight:400; font-size:10px; align-self:center; }
+  .ernr { display:flex; justify-content:space-between; gap:10px; padding:4px 10px;
+          border-top:1px solid var(--border); }
+  .ernr .n { color:var(--fg); } .ernr .t { color:var(--dim); font-family:ui-monospace,monospace; font-size:11px; }
+  .ernr.fk .n { color:var(--warn); }
   @media (max-width:760px) { nav{display:none} main{padding:14px} }
 </style>
 </head>
@@ -127,6 +140,18 @@ try {
   mermaid = (await import('https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs')).default;
   mermaid.initialize({ startOnLoad:false, theme:'dark', securityLevel:'loose' });
 } catch (e) { /* offline or CDN blocked: diagrams render as code blocks */ }
+
+// X6 + dagre for the interactive DER (optional; falls back to mermaid)
+function loadScript(src) {
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = res; s.onerror = rej;
+    document.head.appendChild(s);
+  });
+}
+let X6 = null, dagre = null;
+try { await loadScript('https://cdn.jsdelivr.net/npm/@antv/x6@3.1.8/dist/x6.min.js'); X6 = window.X6; } catch {}
+try { await loadScript('https://cdn.jsdelivr.net/npm/dagre@0.8.5/dist/dagre.min.js'); dagre = window.dagre; } catch {}
 
 const S = window.__SPEC__ || {};
 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
@@ -294,6 +319,22 @@ function taskDiagram() {
   return out;
 }
 const mm = [];
+function erBlock() {
+  if (!S.entities?.length) return '';
+  mm.push(erDiagram());               // mermaid source kept for </> and fallback
+  return `<h3>Data model (DER)</h3><div class="mm x6er" data-mm="${mm.length-1}">
+    <div class="mmbar">
+      <button data-z="out" title="zoom out">−</button>
+      <button data-z="in"  title="zoom in">+</button>
+      <button data-z="reset" title="reset">⟲</button>
+      <button data-z="src" class="src" title="show source">&lt;/&gt;</button>
+      <button data-z="fs" title="fullscreen">⛶</button>
+      <span class="zl">100%</span>
+    </div>
+    <div class="stage"><div class="x6c"></div><div class="mmi"></div></div>
+    <pre class="hidden"></pre>
+  </div>`;
+}
 function diagram(title, code) {
   if (!code) return '';
   mm.push(code);
@@ -370,7 +411,7 @@ secs.push(['graph','Graph', `<div class="gwrap">
 </div>`]);
 
 secs.push(['diagrams','Diagrams',
-  diagram('Data model (DER)', erDiagram()) +
+  erBlock() +
   diagram('Contracts', contractDiagram()) +
   stateDiagrams().map((c,i)=>diagram('States: '+(S.states||[]).filter(s=>s.edges.length)[i]?.entity, c)).join('') +
   diagram('Task DAG', taskDiagram())]);
@@ -410,42 +451,133 @@ q.addEventListener('input', () => {
 });
 
 // ---------- diagrams: render + pan/zoom ----------
+const KIND_LBL = {'one-to-one':'1:1','one-to-many':'1:N','many-to-one':'N:1','many-to-many':'N:N'};
+let erShapeRegistered = false;
+function buildERGraph(container) {
+  if (!erShapeRegistered) {
+    X6.Shape.HTML.register({
+      shape: 'er-table', width: 230, height: 40, effect: ['data'],
+      html(cell) {
+        const d = cell.getData() || {};
+        const div = document.createElement('div');
+        div.className = 'ern';
+        let h = `<div class="ernh"><span>${esc(d.name)}</span><span class="ernd">${esc(d.domain)}</span></div>`;
+        for (const f of d.fields||[]) {
+          const [n,t] = f.split(/:(.+)/);
+          const ty = (t||'').trim();
+          h += `<div class="ernr${/fk/i.test(ty)?' fk':''}"><span class="n">${esc(n.trim())}</span><span class="t">${esc(ty.split(/\s+/)[0])}</span></div>`;
+        }
+        div.innerHTML = h;
+        return div;
+      }
+    });
+    erShapeRegistered = true;
+  }
+  const g = new X6.Graph({
+    container, autoResize: true,
+    background: { color: 'transparent' },
+    panning: { enabled: true, eventTypes: ['leftMouseDown'] },
+    mousewheel: { enabled: true, zoomAtMousePosition: true, minScale: 0.2, maxScale: 3 },
+  });
+  const ROW = 24, HEAD = 30, W = 230;
+  const nodeH = e => HEAD + ROW * Math.max((e.fields||[]).length, 1);
+  const ents = S.entities || [];
+  const names = new Set(ents.map(e => e.name));
+  for (const e of ents)
+    g.addNode({ id: e.name, shape: 'er-table', width: W, height: nodeH(e),
+                data: { name: e.name, domain: e.domain, fields: e.fields } });
+  const seen = new Set();
+  for (const e of ents) for (const r of e.relations||[]) {
+    if (!names.has(r.to) || e.name === r.to) continue;
+    const key = [e.name, r.to].sort().join('|');
+    if (seen.has(key)) continue; seen.add(key);
+    g.addEdge({
+      source: e.name, target: r.to,
+      attrs: { line: { stroke: '#8957e5', strokeWidth: 1.4,
+               targetMarker: { name: 'block', size: 7 } } },
+      labels: [{ attrs: { label: { text: `${KIND_LBL[r.kind]||r.kind}${r.via?' · '+r.via:''}`,
+                  fill: '#8b949e', fontSize: 10 } } }],
+      connector: { name: 'rounded' },
+      router: { name: 'manhattan' },
+    });
+  }
+  // layout: dagre when available, else columns grouped by domain
+  if (dagre) {
+    const dg = new dagre.graphlib.Graph();
+    dg.setGraph({ rankdir: 'LR', nodesep: 16, ranksep: 90 });
+    dg.setDefaultEdgeLabel(() => ({}));
+    for (const e of ents) dg.setNode(e.name, { width: W, height: nodeH(e) });
+    for (const e of ents) for (const r of e.relations||[])
+      if (names.has(r.to) && e.name !== r.to) dg.setEdge(e.name, r.to);
+    dagre.layout(dg);
+    for (const n of g.getNodes()) {
+      const p = dg.node(n.id);
+      if (p) n.position(p.x - W/2, p.y - nodeH(ents.find(e=>e.name===n.id))/2);
+    }
+  } else {
+    const cols = {};
+    for (const e of ents) {
+      const c = cols[e.domain] = cols[e.domain] || { x: Object.keys(cols).length * (W+70), y: 20 };
+      g.getCell(e.name)?.position(c.x, c.y);
+      c.y += nodeH(e) + 28;
+    }
+  }
+  g.on('node:click', ({ node }) => { if (idx[node.id]) openModal(node.id); });
+  g.zoomToFit({ padding: 24, maxScale: 1.2 });
+  return g;
+}
+
 for (const el of document.querySelectorAll('.mm')) {
   const i = +el.dataset.mm;
   const inner = el.querySelector('.mmi');
   const pre = el.querySelector('pre');
   pre.textContent = mm[i];
-  if (mermaid) {
-    try {
-      const {svg} = await mermaid.render('mm'+i, mm[i]);
-      inner.innerHTML = svg;
-    } catch(e) { inner.innerHTML = ''; pre.classList.remove('hidden'); }
-  } else { pre.classList.remove('hidden'); }
-
-  let s = 1, x = 0, y = 0;
-  const stage = el.querySelector('.stage');
   const label = el.querySelector('.zl');
-  const apply = () => { inner.style.transform = `translate(${x}px,${y}px) scale(${s})`;
-                      label.textContent = Math.round(s*100)+'%'; };
+  const x6c = el.querySelector('.x6c');
+  let onIn, onOut, onReset;
+
+  if (x6c && X6) {
+    const g = buildERGraph(x6c);
+    const setZl = () => label.textContent = Math.round(g.zoom()*100)+'%';
+    g.on('scale', setZl); g.on('zoom', setZl); setZl();
+    onIn = () => g.zoom(0.2); onOut = () => g.zoom(-0.2);
+    onReset = () => g.zoomToFit({ padding: 24, maxScale: 1.2 });
+  } else {
+    x6c?.remove();
+    if (mermaid) {
+      try {
+        const {svg} = await mermaid.render('mm'+i, mm[i]);
+        inner.innerHTML = svg;
+      } catch(e) { inner.innerHTML = ''; pre.classList.remove('hidden'); }
+    } else { pre.classList.remove('hidden'); }
+
+    let s = 1, x = 0, y = 0;
+    const stage = el.querySelector('.stage');
+    const apply = () => { inner.style.transform = `translate(${x}px,${y}px) scale(${s})`;
+                        label.textContent = Math.round(s*100)+'%'; };
+    onIn = () => { s = Math.min(s*1.25, 8); apply(); };
+    onOut = () => { s = Math.max(s/1.25, 0.1); apply(); };
+    onReset = () => { s = 1; x = 0; y = 0; apply(); };
+    stage.addEventListener('wheel', e => {
+      e.preventDefault();
+      s = Math.min(Math.max(s * (e.deltaY < 0 ? 1.12 : 0.9), 0.1), 8);
+      apply();
+    }, {passive:false});
+    let drag = null;
+    stage.addEventListener('pointerdown', e => { drag = [e.clientX-x, e.clientY-y]; stage.classList.add('drag'); stage.setPointerCapture(e.pointerId); });
+    stage.addEventListener('pointermove', e => { if (drag) { x = e.clientX-drag[0]; y = e.clientY-drag[1]; apply(); } });
+    stage.addEventListener('pointerup',   () => { drag = null; stage.classList.remove('drag'); });
+  }
+
   el.querySelector('.mmbar').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     const z = b.dataset.z;
-    if (z === 'in') s = Math.min(s*1.25, 8);
-    if (z === 'out') s = Math.max(s/1.25, 0.1);
-    if (z === 'reset') { s = 1; x = 0; y = 0; }
+    if (z === 'in') onIn();
+    if (z === 'out') onOut();
+    if (z === 'reset') onReset();
     if (z === 'src') { pre.classList.toggle('hidden'); return; }
     if (z === 'fs') { (document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen?.()).catch?.(()=>{}); return; }
-    apply();
   });
-  stage.addEventListener('wheel', e => {
-    e.preventDefault();
-    s = Math.min(Math.max(s * (e.deltaY < 0 ? 1.12 : 0.9), 0.1), 8);
-    apply();
-  }, {passive:false});
-  let drag = null;
-  stage.addEventListener('pointerdown', e => { drag = [e.clientX-x, e.clientY-y]; stage.classList.add('drag'); stage.setPointerCapture(e.pointerId); });
-  stage.addEventListener('pointermove', e => { if (drag) { x = e.clientX-drag[0]; y = e.clientY-drag[1]; apply(); } });
-  stage.addEventListener('pointerup',   () => { drag = null; stage.classList.remove('drag'); });
 }
 
 // ---------- spatial graph (Obsidian-style) ----------
