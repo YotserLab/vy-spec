@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vy-spec viewer</title>
+<style>
+  :root { --bg:#0d1117; --panel:#161b22; --border:#30363d; --fg:#e6edf3;
+          --dim:#8b949e; --accent:#58a6ff; --ok:#3fb950; --warn:#d29922; --bad:#f85149; }
+  * { box-sizing:border-box; }
+  body { margin:0; display:flex; font:14px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;
+         background:var(--bg); color:var(--fg); }
+  nav { width:230px; min-height:100vh; padding:16px; border-right:1px solid var(--border);
+        position:sticky; top:0; align-self:flex-start; }
+  nav h1 { font-size:15px; margin:0 0 12px; }
+  nav a { display:block; color:var(--dim); text-decoration:none; padding:3px 8px;
+          border-radius:6px; font-size:13px; }
+  nav a:hover, nav a.on { background:var(--panel); color:var(--fg); }
+  nav .grp { margin:14px 0 4px; font-size:11px; text-transform:uppercase; color:var(--dim); }
+  main { flex:1; padding:24px 32px; max-width:1100px; }
+  input.q { width:100%; padding:8px 12px; margin-bottom:18px; background:var(--panel);
+            border:1px solid var(--border); border-radius:8px; color:var(--fg); }
+  section { margin-bottom:34px; }
+  h2 { border-bottom:1px solid var(--border); padding-bottom:6px; font-size:17px; }
+  h3 { font-size:14px; color:var(--accent); margin:18px 0 6px; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:8px;
+          padding:12px 14px; margin:8px 0; }
+  .id { font-family:ui-monospace,monospace; color:var(--accent); }
+  .dim { color:var(--dim); }
+  .pill { display:inline-block; font-size:11px; padding:1px 8px; border-radius:10px;
+          border:1px solid var(--border); margin-left:8px; }
+  .p1 { color:var(--bad); } .p2 { color:var(--warn); } .p3 { color:var(--dim); }
+  .done { color:var(--ok); } .doing { color:var(--warn); } .todo { color:var(--dim); }
+  ul { margin:4px 0; padding-left:20px; }
+  table { border-collapse:collapse; width:100%; } td,th { text-align:left; padding:4px 10px 4px 0; }
+  .mm { background:var(--panel); border:1px solid var(--border); border-radius:8px;
+        padding:12px; margin:10px 0; overflow-x:auto; }
+  .hidden { display:none; }
+  code { background:var(--panel); padding:1px 5px; border-radius:4px; }
+</style>
+</head>
+<body>
+<nav id="nav"><h1>vy-spec</h1><div id="links"></div></nav>
+<main>
+  <input class="q" id="q" placeholder="filter by ID or text (ORD-R01, kafka, D01...)">
+  <div id="app"></div>
+</main>
+<script>
+/*__SPEC_JSON__*/
+</script>
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+mermaid.initialize({ startOnLoad:false, theme:'dark', securityLevel:'loose' });
+const S = window.__SPEC__ || {};
+const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const txt = v => typeof v === 'object' && v !== null
+  ? Object.entries(v).map(([k,x]) => `${k}: ${x}`).join('; ') : esc(v);
+const items = v => Array.isArray(v) ? v.map(txt).join('; ') : txt(v);
+const kv = (m,label) => m && Object.keys(m).length
+  ? `<h3>${label}</h3><ul>` + Object.entries(m).map(([k,v]) =>
+      `<li><span class="id">${esc(k)}</span> ${txt(v)}</li>`).join('') + '</ul>' : '';
+
+// ---------- mermaid sources ----------
+const REL = {'one-to-one':'||--||','one-to-many':'||--o{','many-to-one':'}o--||','many-to-many':'}o--o{'};
+function erDiagram() {
+  if (!S.entities?.length) return '';
+  let out = 'erDiagram\n';
+  for (const e of S.entities) {
+    out += `  ${e.name} {\n`;
+    for (const f of e.fields) {
+      const [n, t] = f.split(/:(.+)/);
+      out += `    ${(t||'').trim().split(/\s+/)[0] || 'text'} ${n.trim()}\n`;
+    }
+    out += '  }\n';
+    for (const r of e.relations)
+      out += `  ${e.name} ${REL[r.kind]||'||--o{'} ${r.to} : "${r.via||r.kind}"\n`;
+  }
+  return out;
+}
+function contractDiagram() {
+  const cs = (S.contracts||[]).filter(c => c.producer && c.consumers?.length);
+  if (!cs.length) return '';
+  let out = 'flowchart LR\n';
+  for (const c of cs) {
+    const arrow = ['event','queue','job'].includes(c.kind) ? '-.->' : '-->';
+    for (const k of c.consumers)
+      out += `  ${c.producer} ${arrow}|"${c.name} (${c.kind})"| ${k}\n`;
+  }
+  return out;
+}
+function stateDiagrams() {
+  return (S.states||[]).filter(s => s.edges.length).map(s =>
+    `stateDiagram-v2\n  [*] --> ${s.edges[0][0]}\n` +
+    s.edges.map(([a,b]) => `  ${a} --> ${b}`).join('\n'));
+}
+function taskDiagram() {
+  if (!S.tasks?.length) return '';
+  let out = 'flowchart TD\n';
+  for (const t of S.tasks) {
+    out += `  ${t.id}["${t.id} ${esc(t.title).replace(/"/g,'')}"]\n`;
+    for (const d of t.depends_on||[]) out += `  ${d} --> ${t.id}\n`;
+  }
+  out += '  classDef done fill:#1a7f37,color:#fff\n';
+  const done = S.tasks.filter(t => t.status==='done').map(t => t.id);
+  if (done.length) out += `  class ${done.join(',')} done\n`;
+  return out;
+}
+const mm = [];
+function diagram(title, code) {
+  if (!code) return '';
+  mm.push(code);
+  return `<h3>${title}</h3><div class="mm" data-mm="${mm.length-1}"></div>`;
+}
+
+// ---------- sections ----------
+const secs = [];
+secs.push(['overview','Overview', `
+  <div class="card"><b>${esc(S.vision)}</b>
+    <span class="pill">size ${esc(S.size)}</span><span class="pill">spec v${S.spec_version}</span></div>
+  ${kv(S.users,'Users')}
+  <h3>Scope</h3><p class="dim">${items(S.scope)}</p>
+  <h3>Out of scope</h3><p class="dim">${items(S.out_of_scope)}</p>
+  ${kv(S.non_functional,'Non-functional')}
+  <h3>Constraints</h3><div class="card dim">${items(S.constraints)}</div>
+  ${kv(S.assumptions,'Assumptions')}`]);
+
+for (const dn of S.domains||[]) {
+  const pref = (S.prefixes||{})[dn] || '';
+  const ents = (S.entities||[]).filter(e => e.domain===dn);
+  const rules = Object.entries(S.rules||{}).filter(([r]) => r.startsWith(pref));
+  const ucs = Object.entries(S.use_cases||{}).filter(([k]) => k.startsWith(pref));
+  const st = (S.states||[]).filter(s => s.domain===dn);
+  const body = `
+    ${ents.map(e => `<div class="card"><b>${e.name}</b><ul>${e.fields.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>
+      ${e.relations.map(r=>`<div class="dim">${e.name} → ${r.to} <span class="pill">${r.kind}</span>${r.via?' via '+r.via:''}</div>`).join('')}</div>`).join('')}
+    <h3>Rules</h3><ul>${rules.map(([r,t])=>`<li data-id="${r}"><span class="id">${r}</span> ${esc(t)}</li>`).join('')}</ul>
+    <h3>Stories</h3>${ucs.map(([k,v]) => v&&typeof v==='object' ? `<div class="card" data-id="${k}">
+      <span class="id">${k}</span> <span class="pill ${String(v.priority||'').toLowerCase()}">${esc(v.priority)}</span> ${esc(v.story)}
+      <ul>${(v.acceptance||[]).map(a=>`<li class="dim">${esc(a)}</li>`).join('')}</ul>
+      <div class="dim">rules: ${(v.rules||[]).join(', ')}</div></div>`:'').join('')}
+    ${st.map(s=>`<div class="dim">states ${s.entity}: ${s.edges.map(([a,b])=>`${a} → ${b}`).join(', ')}</div>`).join('')}`;
+  secs.push(['dom-'+dn, 'domain: '+dn, body]);
+}
+
+secs.push(['plan','Plan', `
+  ${S.stack?'<h3>Stack</h3><table>'+Object.entries(S.stack).map(([k,v])=>`<tr><td class="dim">${esc(k)}</td><td>${txt(v)}</td></tr>`).join('')+'</table>':''}
+  ${S.external?.length?'<h3>External</h3><p>'+S.external.map(esc).join(', ')+'</p>':''}
+  <h3>Decisions</h3>${Object.entries(S.decisions||{}).map(([k,v]) => typeof v==='object'&&v!==null
+    ? `<div class="card" data-id="${k}"><span class="id">${k}</span> ${esc(v.decision||'')}
+       ${['because','rejected','accepted_loss','revisit_when'].filter(f=>v[f]).map(f=>`<div class="dim">${f}: ${esc(v[f])}</div>`).join('')}</div>`
+    : `<div class="card" data-id="${k}"><span class="id">${k}</span> ${esc(v)}</div>`).join('')}
+  <h3>Contracts</h3>${(S.contracts||[]).map(c => `<div class="card">
+    <span class="id">${esc(c.name)}</span> <span class="pill">${esc(c.kind)}</span>
+    ${c.producer?`${esc(c.producer)} → ${(c.consumers||[]).map(esc).join(', ')}`:''}
+    ${c.rules?.length?`<div class="dim">rules: ${c.rules.join(', ')}</div>`:''}
+    ${c.idempotency?`<div class="dim">idempotency: ${esc(c.idempotency)}</div>`:''}
+    ${c.on_failure?`<div class="dim">on_failure: ${esc(c.on_failure)}</div>`:''}</div>`).join('')}`]);
+
+secs.push(['tasks','Tasks', `<table><tr><th></th><th>id</th><th>title</th><th>story</th><th>rules</th><th>deps</th></tr>
+  ${(S.tasks||[]).map(t=>`<tr data-id="${t.id}"><td class="${t.status}">${t.status}</td><td class="id">${t.id}</td>
+    <td>${esc(t.title)}</td><td class="dim">${esc(t.story||'')}</td>
+    <td class="dim">${(t.rules||[]).join(', ')}</td><td class="dim">${(t.depends_on||[]).join(', ')}</td></tr>`).join('')}
+  </table>`]);
+
+secs.push(['diagrams','Diagrams',
+  diagram('Data model (DER)', erDiagram()) +
+  diagram('Contracts', contractDiagram()) +
+  stateDiagrams().map((c,i)=>diagram('States: '+(S.states||[]).filter(s=>s.edges.length)[i]?.entity, c)).join('') +
+  diagram('Task DAG', taskDiagram())]);
+
+if (S.checklist && Object.keys(S.checklist).length) {
+  secs.push(['checklist','Checklist', `<table>${Object.entries(S.checklist).map(([k,v]) => {
+    const cls = String(v).startsWith('yes') ? 'done' : String(v).startsWith('na:') ? 'dim' : 'p2';
+    return `<tr><td class="id">${esc(k)}</td><td class="${cls}">${esc(v)}</td></tr>`;}).join('')}</table>`]);
+}
+
+// ---------- render ----------
+const app = document.getElementById('app'), links = document.getElementById('links');
+for (const [id,title,body] of secs) {
+  links.insertAdjacentHTML('beforeend', `<a href="#${id}">${esc(title)}</a>`);
+  app.insertAdjacentHTML('beforeend', `<section id="${id}"><h2>${esc(title)}</h2>${body}</section>`);
+}
+document.getElementById('q').addEventListener('input', e => {
+  const q = e.target.value.toLowerCase();
+  document.querySelectorAll('[data-id], li, .card').forEach(el => {
+    if (!q) { el.classList.remove('hidden'); return; }
+    el.classList.toggle('hidden', !el.textContent.toLowerCase().includes(q));
+  });
+});
+for (const el of document.querySelectorAll('.mm')) {
+  const i = +el.dataset.mm;
+  try {
+    const {svg} = await mermaid.render('mm'+i, mm[i]);
+    el.innerHTML = svg;
+  } catch(e) { el.innerHTML = '<pre class="dim">'+esc(mm[i])+'</pre>'; }
+}
+</script>
+</body>
+</html>

@@ -25,6 +25,18 @@ The agent writes **short, verifiable YAML** (domains, rules with IDs, prioritize
 | `/vy-spec check` / `trace` / `report` | Validate, cross-check rules against code and tests, generate `spec/SPEC.md` |
 | `/vy-spec` or `/vy-spec status` | Shows where the project is in the flow and the next command |
 
+## CLI viewer (Go)
+A standalone binary renders a `spec/` folder as an interactive page (search, ID links,
+DER/contracts/states/task diagrams generated from the YAML data):
+```sh
+cd cli && go build -o vyspec .
+./vyspec view  <path>/spec              # writes <path>/spec/viewer.html (single file, file://)
+./vyspec serve <path>/spec --addr=:8484 # localhost; re-reads the YAML on every refresh
+./vyspec export <path>/spec             # normalized JSON to stdout
+```
+Diagrams render in the browser via mermaid.js from the structured data (relations,
+contract producer/consumers, states, depends_on) — nothing mermaid is stored in the spec.
+
 ## Workflow
 ```mermaid
 flowchart TD
@@ -186,6 +198,7 @@ references/         implement loop, adopt guide, writing rules, review questions
 templates/          files created by the commands
 packs/              checklists per app type (auth, api, payments, lgpd, ...)
 tests/              pytest suite for check.py
+cli/                Go binary: vyspec view/serve/export renders a spec/ as a page
 install.sh          links or copies the skill into a tool's skills folder
 ```
 

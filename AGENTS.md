@@ -22,6 +22,7 @@ checklists per app type, `references/` the guides and the example spec.
 ```sh
 uv run --with pytest --with pyyaml python -m pytest -q tests
 python3 scripts/check.py check --plan --dir references/example/spec
+cd cli && go vet . && go build -o vyspec .   # when touching cli/
 ```
 
 Every new gate gets a test in `tests/test_check.py` (copy the example to

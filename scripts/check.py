@@ -869,8 +869,10 @@ def cmd_report(a):
     spec = yaml.safe_load((d / "spec.yaml").read_text(encoding="utf-8"))
     L = [f"# Spec (generated; do not edit)\n", f"**{spec.get('vision')}**  (size {spec.get('size')})\n"]
     L.append("**Users:** " + "; ".join(f"{k}: {v}" for k, v in (spec.get("users") or {}).items()))
-    L.append("\n**Scope:** " + "; ".join(spec.get("scope") or []))
-    L.append("\n**Out of scope:** " + "; ".join(spec.get("out_of_scope") or []))
+    def _item(i):
+        return "; ".join(f"{k}: {v}" for k, v in i.items()) if isinstance(i, dict) else str(i)
+    L.append("\n**Scope:** " + "; ".join(_item(i) for i in (spec.get("scope") or [])))
+    L.append("\n**Out of scope:** " + "; ".join(_item(i) for i in (spec.get("out_of_scope") or [])))
     ucs = {}
     for name in spec.get("domains") or []:
         f = d / "domains" / f"{name}.yaml"
@@ -1271,7 +1273,10 @@ def cmd_export(a):
                                        for r in rels if isinstance(r, dict)]})
     states = []
     for dn, dom in doms.items():
-        for en, flow in (dom.get("states") or {}).items():
+        st = dom.get("states")
+        if not isinstance(st, dict):
+            continue
+        for en, flow in st.items():
             edges = []
             for chain in str(flow).split("|"):
                 seq = [s.strip() for s in chain.split("->") if s.strip()]
